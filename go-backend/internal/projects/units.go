@@ -9,7 +9,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/google/uuid"
 )
@@ -19,7 +19,7 @@ import (
 // AddUnit adds the unit named name after the change's project's last, as addUnit does: the rule both doors call, the app's route and the web's
 // More info (redix-api #175). Refused as changeProject refuses; invalidName (400) or unitNameTaken (409).
 func AddUnit(c changes.Change, name string) error {
-	return changeProject(c, history.Create, func(project projectChangeContext) error {
+	return changeProject(c, historyaction.Create, func(project projectChangeContext) error {
 		named, ok := naming.Named(name)
 		switch {
 		case !ok:
@@ -39,7 +39,7 @@ func AddUnit(c changes.Change, name string) error {
 // RenameUnit names unitID of the change's project name, as renameUnit does: the rule both doors call, the app's route and the web's More info
 // (redix-api #175). Refused as changeProject refuses; NotFound for a unit it does not have, invalidName (400) or unitNameTaken (409).
 func RenameUnit(c changes.Change, unitID uuid.UUID, name string) error {
-	return changeProject(c, history.Update, func(project projectChangeContext) error {
+	return changeProject(c, historyaction.Update, func(project projectChangeContext) error {
 		at := project.unitAt(unitID)
 		if at < 0 {
 			return changes.NotFound
@@ -59,7 +59,7 @@ func RenameUnit(c changes.Change, unitID uuid.UUID, name string) error {
 // DeleteUnit removes unitID from the change's project, as deleteUnit does: the rule both doors call, the app's route and the web's More info
 // (redix-api #175). Refused as changeProject refuses; NotFound for a unit it does not have.
 func DeleteUnit(c changes.Change, unitID uuid.UUID) error {
-	return changeProject(c, history.Delete, func(project projectChangeContext) error {
+	return changeProject(c, historyaction.Delete, func(project projectChangeContext) error {
 		at := project.unitAt(unitID)
 		if at < 0 {
 			return changes.NotFound

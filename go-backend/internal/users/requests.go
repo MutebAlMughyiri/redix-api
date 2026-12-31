@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
@@ -123,7 +124,7 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	if err := c.Q.AddPermissionRequest(c.Ctx, store.AddPermissionRequestParams(row)); err != nil {
 		return RequestView{}, err
 	}
-	if err := record(c, history.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
+	if err := record(c, historyaction.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
 		return RequestView{}, err
 	}
 	err := notifications.TellHoldersOfRequest(c, access.ApprovePermissionRequests, notifications.PermissionRequested, row.ID)
@@ -157,7 +158,7 @@ func withdrawWaiting(c changes.Change, userID uuid.UUID) error {
 			err = notifications.Settle(c, notifications.PermissionRequested, row.ID)
 		}
 		if err == nil {
-			err = record(c, history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row)})
+			err = record(c, historyaction.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row)})
 		}
 	}
 	return err

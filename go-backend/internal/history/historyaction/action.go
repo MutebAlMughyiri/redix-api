@@ -1,7 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package history
+// Package historyaction names what was done, as LK_HistoryAction names it: the type the History table's action is written and read as,
+// so its column is typed once where the database is read, and no reader turns its text into an action (UC-069, findings row 777).
+package historyaction
 
 // Action is what was done, as LK_HistoryAction names it.
 type Action string

@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -76,7 +77,7 @@ func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) erro
 		return err
 	}
 	was, is := history.Changed(fields(entry), fields(after))
-	if err := c.Record(history.Approve, "Entries", entry.ID, was, is); err != nil {
+	if err := c.Record(historyaction.Approve, "Entries", entry.ID, was, is); err != nil {
 		return err
 	}
 	if err := decided(c, entry, notifications.EntryApproved); err != nil {
@@ -132,7 +133,7 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	if entry.Status != ledger.PendingApproval {
 		return changes.Refuse(http.StatusConflict, "entryNotPending")
 	}
-	if err := setStatus(c, entry, ledger.Rejected, history.Reject); err != nil {
+	if err := setStatus(c, entry, ledger.Rejected, historyaction.Reject); err != nil {
 		return err
 	}
 	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: ledger.RejectedBy, UserID: c.Actor, At: c.Now, Reason: reason}); err != nil {

@@ -16,7 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -180,7 +180,7 @@ func Issue(c changes.Change, words translations.Book, previous store.LatestPerio
 	if err := c.Q.AddPeriodicReport(c.Ctx, row); err != nil {
 		return Report{}, err
 	}
-	return Report{Number: row.Number, IssuedAt: row.IssuedAt, Expenses: report.Expenses}, c.Record(history.Create, "PeriodicReports", row.ID, nil,
+	return Report{Number: row.Number, IssuedAt: row.IssuedAt, Expenses: report.Expenses}, c.Record(historyaction.Create, "PeriodicReports", row.ID, nil,
 		map[string]any{"ProjectId": row.ProjectID, "Number": row.Number, "IssuedAt": row.IssuedAt, "IssuedByUserId": row.IssuedByUserID,
 			"ExpensesTotal": row.ExpensesTotal})
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 )
 
 // areTables says whether every one of tableIDs is a table of the change's project, asked in one query however many (#106, #184, redix-api
@@ -30,7 +31,7 @@ func unsee(c changes.Change, userID, tableID uuid.UUID) error {
 	if err := c.Q.UntickTable(c.Ctx, store.UntickTableParams(row)); err != nil {
 		return err
 	}
-	return record(c, history.Take, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: c.ProjectID, After: untickedFields(row)})
+	return record(c, historyaction.Take, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: c.ProjectID, After: untickedFields(row)})
 }
 
 // see ticks tableID for userID again in the change's project, as every table is until unticked (#106 D1).
@@ -42,7 +43,7 @@ func see(c changes.Change, userID, tableID uuid.UUID) error {
 	if err := c.Q.TickTable(c.Ctx, held[0].ID); err != nil {
 		return err
 	}
-	return record(c, history.Give, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: c.ProjectID, Before: untickedFields(held[0])})
+	return record(c, historyaction.Give, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: c.ProjectID, Before: untickedFields(held[0])})
 }
 
 func untickedFields(row store.UntickedTable) map[string]any {

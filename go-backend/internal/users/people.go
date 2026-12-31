@@ -17,7 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
@@ -138,7 +138,7 @@ func details(c changes.Change, user store.User, displayName, mobile, email strin
 	if err != nil {
 		return err
 	}
-	return record(c, history.Update, Change(user, changed))
+	return record(c, historyaction.Update, Change(user, changed))
 }
 
 // mayChange says whether the caller may change userID: not an admin, in at least one project, and every one of them one whose users the caller

@@ -24,7 +24,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 )
 
@@ -199,7 +199,7 @@ func (s Sessions) SignInByGoogle(ctx context.Context, address, install, language
 	var opened Opened
 	err := s.database.InTx(ctx, func(q *store.Queries) error {
 		var err error
-		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: history.SignInByGoogle, language: language, proves: true},
+		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: historyaction.SignInByGoogle, language: language, proves: true},
 			moment.Of(s.clock.Now()))
 		return err
 	})
@@ -218,7 +218,7 @@ func (s Sessions) FinishHandOff(ctx context.Context, code, verifier, install, la
 		if err != nil {
 			return err
 		}
-		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: history.SignInByGoogle, language: language, proves: true}, now)
+		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: historyaction.SignInByGoogle, language: language, proves: true}, now)
 		return err
 	})
 }

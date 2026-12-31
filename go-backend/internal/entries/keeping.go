@@ -13,7 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 )
 
@@ -29,9 +29,9 @@ func add(c changes.Change, entry store.Entry, typed Request, t table, tellDecide
 		return entry, err
 	}
 	sent := entry.Status == ledger.PendingApproval
-	action := history.Create
+	action := historyaction.Create
 	if sent {
-		action = history.Submit
+		action = historyaction.Submit
 	}
 	if err := c.Record(action, "Entries", entry.ID, nil, fields(entry)); err != nil {
 		return entry, err
@@ -143,9 +143,9 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	if edited.Status == ledger.PendingApproval {
 		after.Status = ledger.PendingApproval
 	}
-	action := history.Update
+	action := historyaction.Update
 	if sending {
-		action = history.Submit
+		action = historyaction.Submit
 	}
 	if err := c.SaveAs(action, "Entries", after.ID, fields(existing), fields(after), func() error {
 		return c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after))

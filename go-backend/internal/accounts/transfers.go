@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -81,7 +81,7 @@ func Transfer(c changes.Change, request TransferRequest) error {
 	if err := c.Q.AddTransfer(c.Ctx, transfer); err != nil {
 		return err
 	}
-	return c.Record(history.Create, "Transfers", transfer.ID, nil, map[string]any{"ProjectId": transfer.ProjectID, "FromAccountId": transfer.FromAccountID,
+	return c.Record(historyaction.Create, "Transfers", transfer.ID, nil, map[string]any{"ProjectId": transfer.ProjectID, "FromAccountId": transfer.FromAccountID,
 		"ToAccountId": transfer.ToAccountID, "Amount": transfer.Amount, "Date": transfer.Date, "Notes": transfer.Notes,
 		"CreatedByUserId": transfer.CreatedByUserID, "CreatedAt": transfer.CreatedAt})
 }

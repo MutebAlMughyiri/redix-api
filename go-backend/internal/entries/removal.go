@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 )
 
@@ -34,7 +35,7 @@ func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) (restorab
 		return false, err
 	}
 	if entry.Status == ledger.Approved {
-		if err := setStatus(c, entry, ledger.Removed, history.Delete); err != nil {
+		if err := setStatus(c, entry, ledger.Removed, historyaction.Delete); err != nil {
 			return false, err
 		}
 		return true, tell(c, entry, entry.CreatedByUserID, notifications.EntryRemoved)
@@ -55,7 +56,7 @@ func Restore(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return setStatus(c, entry, ledger.Approved, history.Restore)
+	return setStatus(c, entry, ledger.Approved, historyaction.Restore)
 }
 
 // removedWith is the permission taking entry away asks: RemoveApprovedEntries for an approved one (redix-api #119), DeleteEntries for any other.
@@ -107,11 +108,11 @@ func Delete(c changes.Change, entry store.Entry) error {
 	if err := c.Q.RemoveEntry(c.Ctx, entry.ID); err != nil {
 		return err
 	}
-	return c.Record(history.Delete, "Entries", entry.ID, fields(entry), nil)
+	return c.Record(historyaction.Delete, "Entries", entry.ID, fields(entry), nil)
 }
 
 // setStatus moves entry to status with its line of action.
-func setStatus(c changes.Change, entry store.Entry, status ledger.Status, action history.Action) error {
+func setStatus(c changes.Change, entry store.Entry, status ledger.Status, action historyaction.Action) error {
 	after := entry
 	after.Status = status
 	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {

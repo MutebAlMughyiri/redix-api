@@ -10,7 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
@@ -72,7 +72,7 @@ func ChangeVatRate(c changes.Change, typed string) error {
 	if err != nil {
 		return err
 	}
-	return c.SaveAs(history.Update, "ConfigValues", kept.ID, map[string]any{"VatRatePercent": kept.Value}, map[string]any{"VatRatePercent": rate.Plain()},
+	return c.SaveAs(historyaction.Update, "ConfigValues", kept.ID, map[string]any{"VatRatePercent": kept.Value}, map[string]any{"VatRatePercent": rate.Plain()},
 		func() error {
 			return c.Q.SaveValue(c.Ctx, store.SaveValueParams{ID: kept.ID, Key: vatRate, Value: rate.Plain()})
 		})

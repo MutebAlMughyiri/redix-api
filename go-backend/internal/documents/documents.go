@@ -15,7 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/google/uuid"
@@ -100,7 +100,7 @@ func Add(c changes.Change, written attachments.Written, name, group string) (uui
 	if err := c.Q.AddDocument(c.Ctx, store.AddDocumentParams(document)); err != nil {
 		return uuid.Nil, err
 	}
-	return document.ID, c.Record(history.Create, "Documents", document.ID, nil, fields(document))
+	return document.ID, c.Record(historyaction.Create, "Documents", document.ID, nil, fields(document))
 }
 
 // Remove takes documentID off c's project's list; its file stays in the attachment store, which never deletes (NFR-11). 404 for one outside the

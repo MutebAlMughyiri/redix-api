@@ -127,62 +127,53 @@ func PanelOf(ctx context.Context, read *store.Queries, p shell.Page, entryID uui
 
 // entryAction runs an action on the entry the path names - approve, reject, send, describe, remove or restore - through the rule the app's route runs, behind the
 // same gate, in one change, and answers the panel again saying what it did or why it could not, the entry's row in the list beside it; a removed entry
-// leaves the list, an approved one offering «تراجع» to bring it back (redix-api #166, findings row 608). 404 for an action there is none of, or with no project; 403 without the permission the action needs; in a
-// finished project the panel says it cannot change (AC-04.1).
-func (s site) entryAction(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	action := r.PathValue("action")
-	needs, known := actionNeeds[action]
-	if !p.InProject() || !known {
-		http.NotFound(w, r)
-		return
+// leaves the list, an approved one offering «تراجع» to bring it back (redix-api #166, findings row 608). 404 with no project; 403 without the
+// permission the action needs; in a finished project the panel says it cannot change (AC-04.1).
+func (s site) entryAction(action panelAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !p.InProject() {
+			http.NotFound(w, r)
+			return
+		}
+		if !p.May(action.needs) {
+			s.Forbidden(w, r, p, action.needs)
+			return
+		}
+		entryID, _ := uuid.Parse(r.PathValue("id"))
+		if p.Finished() {
+			s.answerEntry(w, r, p, entryID, shell.Said{Refusal: shell.ProjectFinished})
+			return
+		}
+		shown := shell.Said{Notice: action.notice}
+		err := s.Change(r, p, func(c changes.Change) error { return action.act(c, r, p.Caller, entryID, &shown) })
+		if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
+			shown, err = shell.Said{Refusal: refusalWord(refused, action.refusals)}, nil
+		}
+		if shown.Refusal == translations.ApprovalsReasonRequired {
+			shown.Asking = action.path
+		}
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		s.answerEntry(w, r, p, entryID, shown)
 	}
-	if !p.May(needs) {
-		s.Forbidden(w, r, p, needs)
-		return
-	}
-	entryID, _ := uuid.Parse(r.PathValue("id"))
-	if p.Finished() {
-		s.answerEntry(w, r, p, entryID, shell.Said{Refusal: shell.ProjectFinished})
-		return
-	}
-	shown := shell.Said{Notice: map[string]string{"send": translations.ExpensesSent, "remove": translations.SwipeRemoved}[action]}
-	err := s.Change(r, p, func(c changes.Change) error { return entryActed(c, r, p.Caller, action, entryID, &shown) })
-	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
-		shown, err = shell.Said{Refusal: refusalWord(refused, action)}, nil
-	}
-	if action == "reject" && shown.Refusal == translations.ApprovalsReasonRequired {
-		shown.Asking = "reject"
-	}
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	s.answerEntry(w, r, p, entryID, shown)
 }
 
-// entryActed runs action on the entry entryID through the rule the app's route runs, writing into shown what the panel says of it: why an
-// approval left it waiting, and the «تراجع» a removal offers.
-func entryActed(c changes.Change, r *http.Request, caller access.Caller, action string, entryID uuid.UUID, shown *shell.Said) error {
-	switch action {
-	case "approve":
-		_, notApproved, err := entries.ApproveEach(c, caller, []uuid.UUID{entryID})
-		if err == nil && len(notApproved) > 0 {
-			*shown = shell.Said{Refusal: shell.RefusalKey("approvals", notApproved[0].Code)}
-		}
-		return err
-	case "send":
-		return entries.Submit(c, caller, entryID)
-	case "reject":
-		return entries.Reject(c, caller, entryID, rejectionReason(r))
-	case "describe":
-		return entries.Describe(c, caller, entryID, r.FormValue("description"))
-	case "restore":
-		return entries.Restore(c, caller, entryID)
-	default:
-		restorable, err := entries.Remove(c, caller, entryID)
-		shown.Undo = restorable
-		return err
+// approveEntry approves the entry entryID, writing into shown why an approval left it waiting.
+func approveEntry(c changes.Change, _ *http.Request, caller access.Caller, entryID uuid.UUID, shown *shell.Said) error {
+	_, notApproved, err := entries.ApproveEach(c, caller, []uuid.UUID{entryID})
+	if err == nil && len(notApproved) > 0 {
+		*shown = shell.Said{Refusal: shell.RefusalKey("approvals", notApproved[0].Code)}
 	}
+	return err
+}
+
+// removeEntry removes the entry entryID, writing into shown the «تراجع» its removal offers.
+func removeEntry(c changes.Change, _ *http.Request, caller access.Caller, entryID uuid.UUID, shown *shell.Said) error {
+	restorable, err := entries.Remove(c, caller, entryID)
+	shown.Undo = restorable
+	return err
 }
 
 // answerEntry answers the details panel with the entry entryID as it now stands and what shown says, its row in the list beside it; once the
@@ -200,25 +191,46 @@ func (s site) answerEntry(w http.ResponseWriter, r *http.Request, p shell.Page, 
 	shell.Draw(w, r, http.StatusOK, entryPanel(p, row, shown), rowBeside(p, row))
 }
 
-// actionNeeds is the permission each of an entry's actions needs before its own rule runs, as the app's route gate asks it (access.Gate.Changes):
-// each its own (redix-api #208 R3), and removing only that the project is read, the entry deciding the rest.
-var actionNeeds = map[string]access.Permission{"approve": access.ApproveEntries, "reject": access.RejectEntries, "send": access.SendEntries,
-	"describe": access.DescribeEntries, "remove": access.ReadProject, "restore": access.RestoreEntries}
+// panelAction is one of an entry's actions in the details panel, on a route of its own: the permission it needs before its own rule runs, as the
+// app's route gate asks it (access.Gate.Changes), each its own (redix-api #208 R3) and removing only that the project is read, the entry deciding
+// the rest; the rule the app's route runs; what the panel says once it is done; and whose words its refusal takes (findings row 776).
+type panelAction struct {
+	path     string
+	needs    access.Permission
+	act      func(c changes.Change, r *http.Request, caller access.Caller, entryID uuid.UUID, shown *shell.Said) error
+	notice   string
+	refusals string
+}
+
+// panelActions are an entry's actions in the details panel: a rejection's refusal in Approvals' words, as the app's reason sheet says it, and a
+// description's in the form's.
+var panelActions = []panelAction{
+	{"approve", access.ApproveEntries, approveEntry, "", "entries"},
+	{"send", access.SendEntries, func(c changes.Change, _ *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
+		return entries.Submit(c, caller, entryID)
+	}, translations.ExpensesSent, "entries"},
+	{"reject", access.RejectEntries, func(c changes.Change, r *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
+		return entries.Reject(c, caller, entryID, rejectionReason(r))
+	}, "", "approvals"},
+	{"describe", access.DescribeEntries, func(c changes.Change, r *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
+		return entries.Describe(c, caller, entryID, r.FormValue("description"))
+	}, "", "expenses"},
+	{"remove", access.ReadProject, removeEntry, translations.SwipeRemoved, "entries"},
+	{"restore", access.RestoreEntries, func(c changes.Change, _ *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
+		return entries.Restore(c, caller, entryID)
+	}, "", "entries"},
+}
 
 // refusalWord is the word of a refusal of an entry's action, as the app says it: an entry no longer there, one the caller may not take away, or
-// the refusal's own code - under Approvals' words for a rejection, as the app's reason sheet says it, and the form's for a description.
-func refusalWord(refused changes.Refusal, action string) string {
+// the refusal's own code under the action's words.
+func refusalWord(refused changes.Refusal, words string) string {
 	switch {
 	case refused.Status == http.StatusNotFound:
 		return translations.ApprovalsUnknownEntry
 	case refused.Code == "":
 		return translations.EntriesNotYours
-	case action == "reject":
-		return shell.RefusalKey("approvals", refused.Code)
-	case action == "describe":
-		return shell.RefusalKey("expenses", refused.Code)
 	default:
-		return shell.RefusalKey("entries", refused.Code)
+		return shell.RefusalKey(words, refused.Code)
 	}
 }
 

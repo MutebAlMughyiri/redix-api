@@ -15,7 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
@@ -213,7 +213,7 @@ func keepAskedValues(c changes.Change, held []store.Entry) error {
 
 // saveEntry saves entry as after with its line of History, when something changed.
 func saveEntry(c changes.Change, before, after store.Entry) error {
-	return c.SaveAs(history.Update, "Entries", after.ID, fields(before), fields(after), func() error {
+	return c.SaveAs(historyaction.Update, "Entries", after.ID, fields(before), fields(after), func() error {
 		return c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after))
 	})
 }

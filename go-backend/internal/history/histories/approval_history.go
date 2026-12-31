@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
@@ -63,13 +63,13 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	}
 	keep := func(row store.History) bool {
 		_, decided := entryOf[row.RecordID]
-		return decided && row.TableName == "Entries" && (history.Action(row.Action) == history.Approve || history.Action(row.Action) == history.Reject)
+		return decided && row.TableName == "Entries" && (row.Action == historyaction.Approve || row.Action == historyaction.Reject)
 	}
 	return page(caller.Paging.Size, query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
 		line := ApprovalLine{ID: row.ID, At: row.At, By: known.Authors[row.UserID], Kind: ApprovalApproved, Table: known.TableNameOf(entry),
 			Party: known.SupplierOf(entry).Name, Amount: entry.Amount}
-		if history.Action(row.Action) == history.Reject {
+		if row.Action == historyaction.Reject {
 			line.Kind, line.Reason = ApprovalRejected, reasonOf(decisions, entry.ID, row.At)
 		}
 		return line

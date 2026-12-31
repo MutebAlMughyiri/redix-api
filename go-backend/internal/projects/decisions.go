@@ -11,7 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -59,7 +59,7 @@ func ApproveProject(c changes.Change) error {
 	}
 	after := before
 	after.Status = int64(Active)
-	return decideProject(c, history.ApproveProject, notifications.ProjectApproved, before, after, func(ctx context.Context, q *store.Queries) error {
+	return decideProject(c, historyaction.ApproveProject, notifications.ProjectApproved, before, after, func(ctx context.Context, q *store.Queries) error {
 		return errors.Join(suppliers.AddGeneralCash(ctx, q, after.ID, c.Actor), structure.AddStartingColumns(c), structure.AddBuiltIns(c))
 	})
 }
@@ -78,7 +78,7 @@ func RejectProject(c changes.Change, reason string) error {
 	}
 	after := before
 	after.Status, after.RejectionReason = int64(Rejected), kept
-	return decideProject(c, history.RejectProject, notifications.ProjectRejected, before, after, nothingMore)
+	return decideProject(c, historyaction.RejectProject, notifications.ProjectRejected, before, after, nothingMore)
 }
 
 // waitingIn is the change's project while it waits for the admin: changes.NotFound for no such project, notPending (409) for one decided
@@ -93,7 +93,7 @@ func waitingIn(c changes.Change) (store.Project, error) {
 
 // decideProject keeps the admin's decision on a waiting project, before to after, with its History line under action, then also, reads its
 // notice for the admins it waited for (UC-036), and tells its managers told.
-func decideProject(c changes.Change, action history.Action, told notifications.Kind, before, after store.Project, also func(context.Context, *store.Queries) error) error {
+func decideProject(c changes.Change, action historyaction.Action, told notifications.Kind, before, after store.Project, also func(context.Context, *store.Queries) error) error {
 	if err := keepChanges(c.Ctx, c.Q, c.Actor, action, c.Now, before, after, nil, nil); err != nil {
 		return err
 	}

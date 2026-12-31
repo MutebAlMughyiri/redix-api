@@ -9,7 +9,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -116,7 +116,7 @@ func Add(c changes.Change, name string, typeOf AccountType, custodianID uuid.UUI
 	if err := paymentmethods.TickOnEveryMethod(c, account.ID); err != nil {
 		return uuid.Nil, err
 	}
-	return account.ID, c.Record(history.Create, "Accounts", account.ID, nil, accountFields(account))
+	return account.ID, c.Record(historyaction.Create, "Accounts", account.ID, nil, accountFields(account))
 }
 
 // Edit names the account accountID of c's project name and hands it to custodianID, as edit answers it (UC-015): the rule both doors call,
@@ -150,15 +150,15 @@ func handTo(c changes.Change, accountID, userID uuid.UUID) error {
 		if err := c.Q.RemoveCustodian(c.Ctx, accountID); err != nil {
 			return err
 		}
-		return c.Record(history.Update, "AccountCustodians", accountID, custodianFields(held[0].UserID), nil)
+		return c.Record(historyaction.Update, "AccountCustodians", accountID, custodianFields(held[0].UserID), nil)
 	}
 	if err := c.Q.SaveCustodian(c.Ctx, store.SaveCustodianParams{AccountID: accountID, UserID: userID}); err != nil {
 		return err
 	}
 	if len(held) == 0 {
-		return c.Record(history.Update, "AccountCustodians", accountID, nil, custodianFields(userID))
+		return c.Record(historyaction.Update, "AccountCustodians", accountID, nil, custodianFields(userID))
 	}
-	return c.Record(history.Update, "AccountCustodians", accountID, map[string]any{"UserId": held[0].UserID}, map[string]any{"UserId": userID})
+	return c.Record(historyaction.Update, "AccountCustodians", accountID, map[string]any{"UserId": held[0].UserID}, map[string]any{"UserId": userID})
 }
 
 // Activate enables the account accountID of c's project, or disables it, as active says (UC-015): the rule both doors call, the app's routes and
@@ -168,9 +168,9 @@ func Activate(c changes.Change, accountID uuid.UUID, active bool) error {
 	if err != nil {
 		return err
 	}
-	action := history.Disable
+	action := historyaction.Disable
 	if active {
-		action = history.Enable
+		action = historyaction.Enable
 	}
 	after := before
 	after.IsActive = active
@@ -202,5 +202,5 @@ func Delete(c changes.Change, accountID uuid.UUID) error {
 	if err := c.Q.RemoveAccount(c.Ctx, account.ID); err != nil {
 		return err
 	}
-	return c.Record(history.Delete, "Accounts", account.ID, accountFields(account), nil)
+	return c.Record(historyaction.Delete, "Accounts", account.ID, accountFields(account), nil)
 }

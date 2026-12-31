@@ -5,7 +5,6 @@ package structure
 
 import (
 	"net/http"
-	"slices"
 
 	"github.com/google/uuid"
 
@@ -16,101 +15,97 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
-// categoryActs are what a category's forms and actions keep, each through the rule the app's route runs.
-var categoryActs = map[string]func(c changes.Change, categoryID uuid.UUID, r *http.Request) error{
-	"rename": func(c changes.Change, categoryID uuid.UUID, r *http.Request) error {
-		return structure.RenameCategory(c, categoryID, r.PostFormValue("name"))
-	},
-	"disable": func(c changes.Change, categoryID uuid.UUID, _ *http.Request) error {
-		return structure.ActivateCategory(c, categoryID, false)
-	},
-	"enable": func(c changes.Change, categoryID uuid.UUID, _ *http.Request) error {
-		return structure.ActivateCategory(c, categoryID, true)
-	},
-	"delete": func(c changes.Change, categoryID uuid.UUID, _ *http.Request) error {
-		return structure.DeleteCategory(c, categoryID)
-	},
+// lineAction is one of a category's or an item's forms and actions, on a route of its own: the permission it asks (redix-api #208 R3); the rule
+// the app's route runs on the one the path names; whether it is a category's; and whether a popup's
+// form posts it, a refusal drawing that form again, rather than a row's ⋮ (findings row 776).
+type lineAction struct {
+	path                            string
+	needs                           access.Permission
+	act                             func(c changes.Change, id uuid.UUID, r *http.Request) error
+	ofCategory, adds, deletes, form bool
 }
 
-// itemActs are what an item's forms and actions keep, each through the rule the app's route runs.
-var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Request) error{
-	"rename": func(c changes.Change, itemID uuid.UUID, r *http.Request) error {
-		return structure.RenameItem(c, itemID, r.PostFormValue("name"))
-	},
-	"side": func(c changes.Change, itemID uuid.UUID, r *http.Request) error {
-		return structure.ChangeItemSide(c, itemID, typedItem(r.PostForm).Side)
-	},
-	"category": func(c changes.Change, itemID uuid.UUID, r *http.Request) error {
-		return structure.MoveItem(c, itemID, typedItem(r.PostForm).CategoryID)
-	},
-	"disable": func(c changes.Change, itemID uuid.UUID, _ *http.Request) error {
-		return structure.ActivateItem(c, itemID, false)
-	},
-	"enable": func(c changes.Change, itemID uuid.UUID, _ *http.Request) error {
-		return structure.ActivateItem(c, itemID, true)
-	},
-	"delete": func(c changes.Change, itemID uuid.UUID, _ *http.Request) error {
-		return structure.DeleteItem(c, itemID)
-	},
+// newCategory and newItem are what New main category and New item post, on the path of one still new.
+var (
+	newCategory = lineAction{path: "add", needs: access.AddCategories, ofCategory: true, adds: true, form: true,
+		act: func(c changes.Change, _ uuid.UUID, r *http.Request) error {
+			typed := typedItem(r.PostForm)
+			_, err := structure.CreateCategory(c, typed.Name, typed.Side)
+			return err
+		}}
+	newItem = lineAction{path: "add", needs: access.AddItems, adds: true, form: true, act: func(c changes.Change, _ uuid.UUID, r *http.Request) error {
+		_, err := contracts.CreateSheet(c, contracts.NewSheet{NewItem: typedItem(r.PostForm)})
+		return err
+	}}
+)
+
+// categoryActions are what a category's forms and its row's ⋮ do to the category the path names, each through the rule the app's route runs.
+var categoryActions = []lineAction{
+	{path: "rename", needs: access.EditCategories, ofCategory: true, form: true, act: func(c changes.Change, id uuid.UUID, r *http.Request) error {
+		return structure.RenameCategory(c, id, r.PostFormValue("name"))
+	}},
+	{path: "disable", needs: access.DisableCategories, ofCategory: true, act: func(c changes.Change, id uuid.UUID, _ *http.Request) error {
+		return structure.ActivateCategory(c, id, false)
+	}},
+	{path: "enable", needs: access.DisableCategories, ofCategory: true, act: func(c changes.Change, id uuid.UUID, _ *http.Request) error {
+		return structure.ActivateCategory(c, id, true)
+	}},
+	{path: "delete", needs: access.DeleteCategories, ofCategory: true, deletes: true, form: true, act: func(c changes.Change, id uuid.UUID, _ *http.Request) error {
+		return structure.DeleteCategory(c, id)
+	}},
 }
 
-// structureNeeds is the permission each of a category's and an item's actions asks, by kind and action (redix-api #208 R3).
-var structureNeeds = map[string]access.Permission{
-	"category.add": access.AddCategories, "category.rename": access.EditCategories, "category.disable": access.DisableCategories,
-	"category.enable": access.DisableCategories, "category.delete": access.DeleteCategories, "item.add": access.AddItems,
-	"item.rename": access.EditItems, "item.side": access.EditItems, "item.category": access.EditItems,
-	"item.disable": access.DisableItems, "item.enable": access.DisableItems, "item.delete": access.DeleteItems,
+// itemActions are what an item's forms and its row's ⋮ do to the item the path names, each through the rule the app's route runs.
+var itemActions = []lineAction{
+	{path: "rename", needs: access.EditItems, form: true, act: func(c changes.Change, id uuid.UUID, r *http.Request) error {
+		return structure.RenameItem(c, id, r.PostFormValue("name"))
+	}},
+	{path: "side", needs: access.EditItems, form: true, act: func(c changes.Change, id uuid.UUID, r *http.Request) error {
+		return structure.ChangeItemSide(c, id, typedItem(r.PostForm).Side)
+	}},
+	{path: "category", needs: access.EditItems, form: true, act: func(c changes.Change, id uuid.UUID, r *http.Request) error {
+		return structure.MoveItem(c, id, typedItem(r.PostForm).CategoryID)
+	}},
+	{path: "disable", needs: access.DisableItems, act: func(c changes.Change, id uuid.UUID, _ *http.Request) error {
+		return structure.ActivateItem(c, id, false)
+	}},
+	{path: "enable", needs: access.DisableItems, act: func(c changes.Change, id uuid.UUID, _ *http.Request) error {
+		return structure.ActivateItem(c, id, true)
+	}},
+	{path: "delete", needs: access.DeleteItems, deletes: true, form: true, act: func(c changes.Change, id uuid.UUID, _ *http.Request) error {
+		return structure.DeleteItem(c, id)
+	}},
 }
-
-// popupForms are the actions a popup's form posts; the others are pressed in a row's ⋮.
-var popupForms = []string{"add", "rename", "side", "category", "delete"}
 
 // keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change, and answers as
 // drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
-// /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
-func (s site) keepStructure(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	if !s.Shapes(w, r, p, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")]) {
-		return
-	}
-	shown, err := s.structureOf(r.Context(), p, "")
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	kind, action := r.PathValue("kind"), r.PathValue("action")
-	id, _ := uuid.Parse(r.PathValue("id"))
-	category, categoryFound := shown.categoryOf(id)
-	item, line, itemFound := shown.itemOf(id)
-	categoryAct, itemAct := categoryActs[action], itemActs[action]
-	adding := action == "add" && r.PathValue("id") == "new" && (kind == "category" || kind == "item")
-	if !adding && (kind != "category" || !categoryFound || categoryAct == nil) && (kind != "item" || !itemFound || itemAct == nil) {
-		http.NotFound(w, r)
-		return
-	}
-	typed := typedItem(r.PostForm)
-	answer, err := s.Shape(r, p, "categories", func(c changes.Change) error {
-		switch {
-		case adding && kind == "category":
-			added, err := structure.CreateCategory(c, typed.Name, typed.Side)
-			id = added.ID
-			return err
-		case adding:
-			added, err := contracts.CreateSheet(c, contracts.NewSheet{NewItem: typed})
-			id = added.ID
-			return err
-		case kind == "category":
-			return categoryAct(c, id, r)
+// /structure/category/new/add, a new item POST /structure/item/new/add. 404 for one the project does not hold.
+func (s site) keepStructure(action lineAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !s.Shapes(w, r, p, action.needs) {
+			return
 		}
-		return itemAct(c, id, r)
-	})
-	inPopup := slices.Contains(popupForms, action)
-	switch {
-	case err != nil:
-		shell.Failed(w, r, err)
-	case answer.Refusal != "" && inPopup:
-		shell.Draw(w, r, http.StatusOK, refusedForm(p, r, shown, category, item, line, answer))
-	default:
-		s.drawItems(w, r, p, answer.Refusal, inPopup)
+		shown, err := s.structureOf(r.Context(), p, "")
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		id, _ := uuid.Parse(r.PathValue("id"))
+		category, categoryFound := shown.categoryOf(id)
+		item, line, itemFound := shown.itemOf(id)
+		if !action.adds && (action.ofCategory && !categoryFound || !action.ofCategory && !itemFound) {
+			http.NotFound(w, r)
+			return
+		}
+		answer, err := s.Shape(r, p, "categories", func(c changes.Change) error { return action.act(c, id, r) })
+		switch {
+		case err != nil:
+			shell.Failed(w, r, err)
+		case answer.Refusal != "" && action.form:
+			shell.Draw(w, r, http.StatusOK, refusedForm(p, r, action, shown, category, item, line, answer))
+		default:
+			s.drawItems(w, r, p, answer.Refusal, action.form)
+		}
 	}
 }
 

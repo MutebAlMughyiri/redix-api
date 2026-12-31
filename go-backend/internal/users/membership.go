@@ -14,10 +14,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 )
 
-func record(c changes.Change, action history.Action, line history.Change) error {
+func record(c changes.Change, action historyaction.Action, line history.Change) error {
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, line)
 }
 
@@ -34,11 +35,11 @@ func disable(c changes.Change, userID uuid.UUID) error {
 	if err := withdrawWaiting(c, userID); err != nil {
 		return err
 	}
-	return record(c, history.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, After: inactiveFields(row)})
+	return record(c, historyaction.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, After: inactiveFields(row)})
 }
 
 // endInactive makes userID active in the change's project again, recording action.
-func endInactive(c changes.Change, userID uuid.UUID, action history.Action) error {
+func endInactive(c changes.Change, userID uuid.UUID, action historyaction.Action) error {
 	inactive, err := c.Q.InactiveOf(c.Ctx, store.InactiveOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
 		return err
@@ -115,7 +116,7 @@ func Enable(c changes.Change, userID uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
-	return endInactive(c, userID, history.Enable)
+	return endInactive(c, userID, historyaction.Enable)
 }
 
 // inProject is NotFound unless userID is in the change's project.

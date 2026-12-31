@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 )
 
@@ -23,14 +24,14 @@ func addPermission(c changes.Change, userID uuid.UUID, permission access.Permiss
 	if err := c.Q.AddPermission(c.Ctx, store.AddPermissionParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID, Permission: row.Permission}); err != nil {
 		return err
 	}
-	return record(c, history.Give, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: c.ProjectID, After: permissionFields(row)})
+	return record(c, historyaction.Give, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: c.ProjectID, After: permissionFields(row)})
 }
 
 func removePermission(c changes.Change, row store.ProjectPermission) error {
 	if err := c.Q.RemovePermission(c.Ctx, row.ID); err != nil {
 		return err
 	}
-	return record(c, history.Take, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
+	return record(c, historyaction.Take, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
 }
 
 // permissionFields is what History keeps of a permission given or taken: the permission by its name, as the database keeps it (findings row 551).
@@ -77,7 +78,7 @@ func take(c changes.Change, userID uuid.UUID, taking access.Permission) (changed
 	if err := withdrawWaiting(c, userID); err != nil {
 		return false, err
 	}
-	return len(taken) > 0, endInactive(c, userID, history.Take)
+	return len(taken) > 0, endInactive(c, userID, historyaction.Take)
 }
 
 // Give ticks the permission named permission for userID in the change's project, as give does, and tells them their permissions changed

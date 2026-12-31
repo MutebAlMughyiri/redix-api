@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -88,7 +89,7 @@ func (s Sessions) SignIn(ctx context.Context, login, typed, install, language st
 		if err := spend(ctx, q, code, now); err != nil {
 			return err
 		}
-		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: history.SignIn, language: language, proves: users.IsEmail(login)}, now)
+		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: historyaction.SignIn, language: language, proves: users.IsEmail(login)}, now)
 		return err
 	})
 	return opened, err
@@ -98,7 +99,7 @@ func (s Sessions) SignIn(ctx context.Context, login, typed, install, language st
 // language, the person's emails' from then on (redix-api #124 D6); proves when what proved it reached the email itself (D11).
 type signedIn struct {
 	address, install string
-	by               history.Action
+	by               historyaction.Action
 	language         string
 	proves           bool
 }
@@ -160,7 +161,7 @@ func (s Sessions) Renew(ctx context.Context, refreshToken string) (opened Opened
 		if err := renewDevice(ctx, q, opened.Device); err != nil || !byFingerprint {
 			return err
 		}
-		return history.Write(ctx, q, now, user.ID, history.SignInByFingerprint, history.Change{Table: "Users", RecordID: user.ID})
+		return history.Write(ctx, q, now, user.ID, historyaction.SignInByFingerprint, history.Change{Table: "Users", RecordID: user.ID})
 	})
 }
 
@@ -172,7 +173,7 @@ func (s Sessions) SignOut(ctx context.Context, session credentials.Session) erro
 		if err := q.RevokeDevice(ctx, session.DeviceID); err != nil {
 			return err
 		}
-		return history.Write(ctx, q, now, session.UserID, history.SignOut, history.Change{Table: "Users", RecordID: session.UserID})
+		return history.Write(ctx, q, now, session.UserID, historyaction.SignOut, history.Change{Table: "Users", RecordID: session.UserID})
 	})
 }
 
@@ -181,9 +182,9 @@ func (s Sessions) SignOut(ctx context.Context, session credentials.Session) erro
 // from now. The error is the database's.
 func (s Sessions) SetBiometrics(ctx context.Context, session credentials.Session, on bool) (opened Opened, err error) {
 	now := moment.Of(s.clock.Now())
-	action := history.TurnOffBiometrics
+	action := historyaction.TurnOffBiometrics
 	if on {
-		action = history.TurnOnBiometrics
+		action = historyaction.TurnOnBiometrics
 	}
 	return opened, s.database.InTx(ctx, func(q *store.Queries) error {
 		user, device, err := userAndDeviceOf(ctx, q, session)

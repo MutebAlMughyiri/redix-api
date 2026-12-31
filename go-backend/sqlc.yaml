@@ -2,7 +2,7 @@
 # table (redix-api #140, R9, R16). Every domain shares one schema and one set of types:
 # a GUID is uuid.UUID, a moment is moment.Moment, a date is moment.Date, a yes/no is bool, four decimals are fixed.Number (G9, G10, N6), an
 # entry's kind and status are ledger.Kind and ledger.Status (redix-api #156), an entry file's role and an approval's step ledger.FileRole and
-# ledger.Step (findings row 775).
+# ledger.Step (findings row 775), and what History records was done a historyaction.Action (findings row 777).
 version: "2"
 overrides:
   go:
@@ -11,6 +11,8 @@ overrides:
         go_type: "int64"
       - column: "history.trace_id"
         go_type: "string"
+      - column: "history.action"
+        go_type: "github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction.Action"
       - column: "entry_decisions.id"
         go_type: "int64"
       - column: "lk_*.id"

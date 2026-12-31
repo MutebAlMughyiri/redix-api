@@ -109,77 +109,87 @@ func (s site) userDetails(w http.ResponseWriter, r *http.Request, p shell.Page) 
 	shell.Draw(w, r, http.StatusOK, userPanel(p, person, shell.Said{Asking: asking}))
 }
 
-// userNeeds is the permission each of a person's actions asks (redix-api #208 R3).
-var userNeeds = map[string]access.Permission{"edit": access.EditUsers, "disable": access.DisableUsers, "enable": access.DisableUsers}
+// userAction is Edit, Disable or Enable on a person, on a route of its own: the permission it asks (redix-api #208 R3), the rules the app's
+// routes run, and whether a refusal shows Edit's form again (findings row 776).
+type userAction struct {
+	path  string
+	needs access.Permission
+	act   func(c changes.Change, caller access.Caller, userID uuid.UUID, typed, was userTyped) error
+	form  bool
+}
+
+// userActions are what the panel does to the person the path names: disable and enable end and bring back the user's membership.
+var userActions = []userAction{
+	{path: "edit", needs: access.EditUsers, form: true, act: editUser},
+	{path: "disable", needs: access.DisableUsers, act: func(c changes.Change, _ access.Caller, userID uuid.UUID, _, _ userTyped) error {
+		return users.Disable(c, userID)
+	}},
+	{path: "enable", needs: access.DisableUsers, act: func(c changes.Change, _ access.Caller, userID uuid.UUID, _, _ userTyped) error {
+		return users.Enable(c, userID)
+	}},
+}
+
+// editUser changes the details of the user userID that differ from was, then the role name when it differs too.
+func editUser(c changes.Change, caller access.Caller, userID uuid.UUID, typed, was userTyped) error {
+	var err error
+	if typed.name != was.name || typed.mobile != was.mobile || typed.email != was.email {
+		err = users.EditDetails(c, caller, userID, typed.name, typed.mobile, typed.email)
+	}
+	if err == nil && strings.TrimSpace(typed.roleName) != was.roleName {
+		err = users.NameRole(c, userID, typed.roleName)
+	}
+	return err
+}
 
 // keepUser runs what the panel asks of a person through the rules the app's routes run: Edit - the name, mobile and email when one changed
 // (users.EditDetails), then the role name when it changed (users.NameRole), as the app's dialog sends them -, Disable (users.Disable) and Enable
 // (users.Enable), in one change. The panel shows the person and Users beside it follows; refused, the panel says why in the app's words. 403
-// without the action's own permission (userNeeds), EditUsers alone for an Edit that renames the role too (the owner, 31 Dec 2026, redix-api #230); as the app's
+// without the action's own permission, EditUsers alone for an Edit that renames the role too (the owner, 31 Dec 2026, redix-api #230); as the app's
 // routes, a finished project's users stay manageable.
-func (s site) keepUser(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	action := r.PathValue("action")
-	if !p.InProject() || r.ParseForm() != nil || !slices.Contains([]string{"edit", "disable", "enable"}, action) {
-		http.NotFound(w, r)
-		return
-	}
-	if !p.May(userNeeds[action]) {
-		s.Forbidden(w, r, p, userNeeds[action])
-		return
-	}
-	shown, err := s.usersOf(r.Context(), p, "")
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	userID, _ := uuid.Parse(r.PathValue("id"))
-	person, found := shown.personOf(userID)
-	if !found {
-		http.NotFound(w, r)
-		return
-	}
-	typed := userTyped{name: r.PostFormValue("name"), mobile: spelling.WesternDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
-	was := userTypedOf(person)
-	err = s.Writer().Run(r.Context(), p.Project.ID, p.Caller, func(c changes.Change) error {
-		return userActed(c, p.Caller, action, userID, typed, was)
-	})
-	refusal, err := shell.RefusalOf("users", err)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	if refusal != "" {
-		if action == "edit" {
-			shell.Draw(w, r, http.StatusOK, userForm(p, person, typed, refusal))
-		} else {
-			shell.Draw(w, r, http.StatusOK, userPanel(p, person, shell.Said{Refusal: refusal}))
+func (s site) keepUser(action userAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !p.InProject() || r.ParseForm() != nil {
+			http.NotFound(w, r)
+			return
 		}
-		return
-	}
-	if shown, err = s.usersOf(r.Context(), p, ""); err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	person, _ = shown.personOf(userID)
-	shell.Draw(w, r, http.StatusOK, userPanel(p, person, shell.Said{}), shell.ContentBeside(p, "users", usersList(p, shown)))
-}
-
-// userActed runs action on the user userID through the rules the app's routes run: an edit changes the details that differ from was and
-// the role name when it differs too; disable and enable end and bring back the user's membership.
-func userActed(c changes.Change, caller access.Caller, action string, userID uuid.UUID, typed, was userTyped) error {
-	var err error
-	switch action {
-	case "edit":
-		if typed.name != was.name || typed.mobile != was.mobile || typed.email != was.email {
-			err = users.EditDetails(c, caller, userID, typed.name, typed.mobile, typed.email)
+		if !p.May(action.needs) {
+			s.Forbidden(w, r, p, action.needs)
+			return
 		}
-		if err == nil && strings.TrimSpace(typed.roleName) != was.roleName {
-			err = users.NameRole(c, userID, typed.roleName)
+		shown, err := s.usersOf(r.Context(), p, "")
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
 		}
-	case "disable":
-		err = users.Disable(c, userID)
-	case "enable":
-		err = users.Enable(c, userID)
+		userID, _ := uuid.Parse(r.PathValue("id"))
+		person, found := shown.personOf(userID)
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		typed := userTyped{name: r.PostFormValue("name"), mobile: spelling.WesternDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
+		was := userTypedOf(person)
+		err = s.Writer().Run(r.Context(), p.Project.ID, p.Caller, func(c changes.Change) error {
+			return action.act(c, p.Caller, userID, typed, was)
+		})
+		refusal, err := shell.RefusalOf("users", err)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		if refusal != "" {
+			if action.form {
+				shell.Draw(w, r, http.StatusOK, userForm(p, person, typed, refusal))
+			} else {
+				shell.Draw(w, r, http.StatusOK, userPanel(p, person, shell.Said{Refusal: refusal}))
+			}
+			return
+		}
+		if shown, err = s.usersOf(r.Context(), p, ""); err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		person, _ = shown.personOf(userID)
+		shell.Draw(w, r, http.StatusOK, userPanel(p, person, shell.Said{}), shell.ContentBeside(p, "users", usersList(p, shown)))
 	}
-	return err
 }

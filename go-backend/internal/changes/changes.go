@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -49,17 +50,17 @@ func (c Change) Undone(undo func()) {
 
 // Save writes a row by write and records it as SaveAs does: created when isNew, otherwise updated.
 func (c Change) Save(table string, id uuid.UUID, isNew bool, before, after map[string]any, write func() error) error {
-	action := history.Update
+	action := historyaction.Update
 	if isNew {
-		action = history.Create
+		action = historyaction.Create
 	}
 	return c.SaveAs(action, table, id, before, after, write)
 }
 
-// SaveAs writes a row by write and records action on it: every field of after for history.Create, otherwise only what changed between before
+// SaveAs writes a row by write and records action on it: every field of after for historyaction.Create, otherwise only what changed between before
 // and after. A row that did not change is neither written nor recorded: History has a line only when something changed (findings row 493).
-func (c Change) SaveAs(action history.Action, table string, id uuid.UUID, before, after map[string]any, write func() error) error {
-	if action == history.Create {
+func (c Change) SaveAs(action historyaction.Action, table string, id uuid.UUID, before, after map[string]any, write func() error) error {
+	if action == historyaction.Create {
 		before = nil
 	} else if before, after = history.Changed(before, after); len(after) == 0 {
 		return nil
@@ -75,12 +76,12 @@ func (c Change) Remove(table string, id uuid.UUID, before map[string]any, write 
 	if err := write(); err != nil {
 		return err
 	}
-	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, history.Delete, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before})
+	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, historyaction.Delete, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before})
 }
 
 // Record adds a History line of action for the row id of table, before and after as given: a line no save of one row makes, as a project
 // archived, a file attached or a custodian under the account's change.
-func (c Change) Record(action history.Action, table string, id uuid.UUID, before, after map[string]any) error {
+func (c Change) Record(action historyaction.Action, table string, id uuid.UUID, before, after map[string]any) error {
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before, After: after})
 }
 
