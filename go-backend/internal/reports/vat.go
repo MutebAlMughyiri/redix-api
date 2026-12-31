@@ -109,53 +109,65 @@ func vatWorkbookOf(quarters []VatQuarter, ratePercent string) ([]byte, error) {
 	for index, column := range vatColumns {
 		columns[column.title], widths = index+1, append(widths, column.width)
 	}
-	last := len(vatColumns)
 	book := statement.NewWorkbook()
 	for _, quarter := range quarters {
-		ordinal, year := quarterOrdinals[(quarter.Start.Month()-1)/3], quarter.Start.Year()
-		sheet := book.AddSheet(fmt.Sprintf("ضريبة الربع %s %d", ordinal, year), widths...)
-		sheet.Zoom(90)
-		vatTitleRow(sheet, 1, fmt.Sprintf("ضريبة المشتريات عن الربع %s سنة %d", ordinal, year)).Size(14).Color(vatRed).Fill(vatTitleFill)
-		sheet.Height(1, 18.75)
-		vatHeader(sheet, 2)
-		row := 3
-		for _, expense := range quarter.Expenses {
-			line := vatLine{VatRow: expense, row: row, rate: ratePercent, columns: columns}
-			for index, column := range vatColumns {
-				column.write(sheet.Cell(row, index+1).Format(column.format), line)
-			}
-			row++
-		}
-		vatLines(sheet, 3, row-1)
-		purchases := row
-		vatTotal(sheet, purchases, 3, purchases-1).Bold().Color(vatYellow).Fill(vatHeaderFill)
-		sheet.Range(purchases+1, 1, purchases+1, last).Fill(vatWhite)
-		vatTitleRow(sheet, purchases+2, fmt.Sprintf("ضريبة المبيعات عن الربع %s سنة %d", ordinal, year)).Color(vatYellow).Fill(vatSalesFill)
-		vatHeader(sheet, purchases+3)
-		vatLines(sheet, purchases+4, purchases+4)
-		sales := purchases + 5
-		vatTotal(sheet, sales, sales-1, sales-1)
-		sheet.Range(sales, 1, sales, vatLabelColumns).Merge().Center().Bold().Fill(vatYellow)
-		sheet.Range(sales, vatLabelColumns+1, sales, last-1).Color(vatRed).Fill(vatSalesTotalFill)
-		sheet.Range(sales, columns[vatTitle], sales, columns[vatTitle]).Bold().Fill(vatTitleFill)
-		sheet.Range(sales, last, sales, last).Fill(vatWhite)
-		due := sales + 3
-		sheet.Range(sales+1, 1, due+2, last).Fill(vatWhite)
-		for index, line := range [3]struct{ label, formula string }{
-			{"إجمالي ضريبة المبيعات", statement.Address(sales, columns[vatTitle])},
-			{"إجمالي ضريبة المشتريات", statement.Address(purchases, columns[vatTitle])},
-			{"فرق الضريبة المستحقة", statement.Address(due, vatDueFigure) + "-" + statement.Address(due+1, vatDueFigure)},
-		} {
-			sheet.Cell(due+index, vatDueLabel).Set(line.label)
-			sheet.Cell(due+index, vatDueFigure).Format(statement.NumberFormat).Formula = line.formula
-			sheet.Range(due+index, vatDueLabel, due+index, vatDueFigure-1).Framed()
-			sheet.Range(due+index, vatDueFigure, due+index, last).Framed()
-			sheet.Range(due+index, vatDueLabel, due+index, last).Center().Middle().Bold()
-		}
-		sheet.Range(due+2, vatDueFigure, due+2, last).Size(14).Fill(vatRed)
-		sheet.Height(due+2, 18.75)
+		vatQuarterSheet(book, quarter, ratePercent, columns, widths)
 	}
 	return book.Bytes()
+}
+
+// vatQuarterSheet writes quarter's sheet into book: its title, its purchases and their total, the sales' block with no row filled and its
+// total, then the VAT due.
+func vatQuarterSheet(book *statement.Book, quarter VatQuarter, ratePercent string, columns map[string]int, widths []float64) {
+	last := len(vatColumns)
+	ordinal, year := quarterOrdinals[(quarter.Start.Month()-1)/3], quarter.Start.Year()
+	sheet := book.AddSheet(fmt.Sprintf("ضريبة الربع %s %d", ordinal, year), widths...)
+	sheet.Zoom(90)
+	vatTitleRow(sheet, 1, fmt.Sprintf("ضريبة المشتريات عن الربع %s سنة %d", ordinal, year)).Size(14).Color(vatRed).Fill(vatTitleFill)
+	sheet.Height(1, 18.75)
+	vatHeader(sheet, 2)
+	row := 3
+	for _, expense := range quarter.Expenses {
+		line := vatLine{VatRow: expense, row: row, rate: ratePercent, columns: columns}
+		for index, column := range vatColumns {
+			column.write(sheet.Cell(row, index+1).Format(column.format), line)
+		}
+		row++
+	}
+	vatLines(sheet, 3, row-1)
+	purchases := row
+	vatTotal(sheet, purchases, 3, purchases-1).Bold().Color(vatYellow).Fill(vatHeaderFill)
+	sheet.Range(purchases+1, 1, purchases+1, last).Fill(vatWhite)
+	vatTitleRow(sheet, purchases+2, fmt.Sprintf("ضريبة المبيعات عن الربع %s سنة %d", ordinal, year)).Color(vatYellow).Fill(vatSalesFill)
+	vatHeader(sheet, purchases+3)
+	vatLines(sheet, purchases+4, purchases+4)
+	sales := purchases + 5
+	vatTotal(sheet, sales, sales-1, sales-1)
+	sheet.Range(sales, 1, sales, vatLabelColumns).Merge().Center().Bold().Fill(vatYellow)
+	sheet.Range(sales, vatLabelColumns+1, sales, last-1).Color(vatRed).Fill(vatSalesTotalFill)
+	sheet.Range(sales, columns[vatTitle], sales, columns[vatTitle]).Bold().Fill(vatTitleFill)
+	sheet.Range(sales, last, sales, last).Fill(vatWhite)
+	vatDue(sheet, purchases, sales, columns)
+}
+
+// vatDue writes, under the sales' total, the sales' VAT, the purchases' VAT and the VAT due, sales less purchases, in red.
+func vatDue(sheet *statement.Worksheet, purchases, sales int, columns map[string]int) {
+	last := len(vatColumns)
+	due := sales + 3
+	sheet.Range(sales+1, 1, due+2, last).Fill(vatWhite)
+	for index, line := range [3]struct{ label, formula string }{
+		{"إجمالي ضريبة المبيعات", statement.Address(sales, columns[vatTitle])},
+		{"إجمالي ضريبة المشتريات", statement.Address(purchases, columns[vatTitle])},
+		{"فرق الضريبة المستحقة", statement.Address(due, vatDueFigure) + "-" + statement.Address(due+1, vatDueFigure)},
+	} {
+		sheet.Cell(due+index, vatDueLabel).Set(line.label)
+		sheet.Cell(due+index, vatDueFigure).Format(statement.NumberFormat).Formula = line.formula
+		sheet.Range(due+index, vatDueLabel, due+index, vatDueFigure-1).Framed()
+		sheet.Range(due+index, vatDueFigure, due+index, last).Framed()
+		sheet.Range(due+index, vatDueLabel, due+index, last).Center().Middle().Bold()
+	}
+	sheet.Range(due+2, vatDueFigure, due+2, last).Size(14).Fill(vatRed)
+	sheet.Height(due+2, 18.75)
 }
 
 // vatTitleRow writes title on row across the sheet, one cell in a box, bold and centered.

@@ -5,15 +5,17 @@ package reports
 
 import (
 	"errors"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/google/uuid"
-	"net/http"
-	"time"
 )
 
 // The report files besides the periodic report's (FR-33, UC-057, UC-058): an item's report and one contract's, each as a
