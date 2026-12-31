@@ -8428,6 +8428,16 @@
             },
             "description": "OK."
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: badRequest."
+          },
           "409": {
             "content": {
               "application/problem+json": {
@@ -8674,6 +8684,16 @@
               }
             },
             "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: badRequest."
           },
           "default": {
             "content": {

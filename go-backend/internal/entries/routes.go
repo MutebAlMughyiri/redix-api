@@ -213,7 +213,11 @@ func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller
 // listChanged (409) for a before the project does not hold (redix-api #235 D6).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	query := r.URL.Query()
-	search := searchOf(query)
+	search, err := searchOf(query)
+	if err != nil {
+		s.answer(w, r, nil, err)
+		return
+	}
 	attachableOnly := strings.EqualFold(query.Get("attachable"), "true")
 	start, err := startOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), query)
 	if err != nil {
@@ -226,10 +230,11 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and
-// the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).
+// the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337); 400 for a filter written wrong, as the list
+// refuses it (findings row 748).
 func (s Routes) count(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	counted, err := Counted(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	web.Reply(w, r, counted, err)
+	s.answer(w, r, counted, err)
 }
 
 func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err error) {

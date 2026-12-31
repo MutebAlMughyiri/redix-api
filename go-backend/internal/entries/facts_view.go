@@ -4,6 +4,7 @@
 package entries
 
 import (
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -179,14 +181,26 @@ type search struct {
 }
 
 // searchOf is the search query asks for, by the names the app's list sends and the web's filters use: kinds, statuses, text, mine, from, to and
-// number.
-func searchOf(query url.Values) search {
+// number. An empty one narrows nothing; 400 for a from or a to not written as 2026-01-31, or a number that is no whole number, as the VAT
+// period refuses a day written wrong, so a request written wrong is refused rather than answered with every entry (the owner, 31 Dec 2026,
+// findings row 748).
+func searchOf(query url.Values) (search, error) {
 	s := search{text: strings.TrimSpace(query.Get("text")), mine: strings.EqualFold(query.Get("mine"), "true"), kinds: query["kinds"], statuses: query["statuses"]}
-	s.from, _ = time.Parse(time.DateOnly, query.Get("from"))
-	s.to, _ = time.Parse(time.DateOnly, query.Get("to"))
-	s.number, _ = strconv.ParseInt(query.Get("number"), 10, 64)
+	var fromErr, toErr, numberErr error
+	if from := query.Get("from"); from != "" {
+		s.from, fromErr = time.Parse(time.DateOnly, from)
+	}
+	if to := query.Get("to"); to != "" {
+		s.to, toErr = time.Parse(time.DateOnly, to)
+	}
+	if number := query.Get("number"); number != "" {
+		s.number, numberErr = strconv.ParseInt(number, 10, 64)
+	}
+	if fromErr != nil || toErr != nil || numberErr != nil {
+		return s, changes.Refuse(http.StatusBadRequest, "badRequest")
+	}
 	s.narrowsNothing = s.text == "" && !s.mine && len(s.kinds) == 0 && len(s.statuses) == 0 && s.from.IsZero() && s.to.IsZero() && s.number == 0
-	return s
+	return s, nil
 }
 
 // searched is what a search asks of an entry, and all it may ask. The list and the count under its filters each give every part of it, by its

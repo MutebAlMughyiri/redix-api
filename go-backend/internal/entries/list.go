@@ -71,11 +71,15 @@ var newest = moment.Of(time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC))
 // redix-app #104, redix-api #166). listChanged (409) for a before the project does not hold, as every list a page at a time answers it
 // (redix-api #235 D6); the error is the database's otherwise.
 func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, take int) ([]Row, error) {
+	search, err := searchOf(query)
+	if err != nil {
+		return nil, err
+	}
 	start, err := startOf(ctx, read, projectID, query)
 	if err != nil {
 		return nil, err
 	}
-	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, searchOf(query).shows, take)
+	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, search.shows, take)
 }
 
 // first is where a list of projectID's entries begins: before every one of them.
@@ -228,6 +232,10 @@ type Count struct {
 // them - and how many they see, in one read of what the search and the caller's sight ask of each entry (findings row 337, BR-31, BR-42). The
 // error is the database's.
 func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) (Count, error) {
+	search, err := searchOf(query)
+	if err != nil {
+		return Count{}, err
+	}
 	known, err := namesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language})
 	if err != nil {
 		return Count{}, err
@@ -237,7 +245,7 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 		return Count{}, err
 	}
 	var counted Count
-	lists, keeps := listsOf(caller, projectID), searchOf(query).keeps
+	lists, keeps := listsOf(caller, projectID), search.keeps
 	for _, entry := range entries {
 		if !lists(entry.CreatedByUserID) || !caller.SeesEntry(projectID, entry.TableID, entry.CreatedByUserID, entry.Status == ledger.Draft) {
 			continue

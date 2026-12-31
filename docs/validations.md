@@ -30,6 +30,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | D6: a figure that is no number answers its field's word | 27 Nov 2026 | An entry's amount, a transfer's, a count's balance `invalidAmount`; a contract's value, unit price and quantity their own: each request field carries a `refuse` tag, which `web.Read` answers when the field cannot be read |
 | D7: the hint of a method that pays from no account says `accountNotOffered` | 27 Nov 2026 | One check, one word, as #150 stores every failure by its code; `expenses.noAccountForMethod` goes (the release 1 baseline (00074)) |
 | R6: the web reads Arabic digits | 27 Nov 2026 | `westernDigits` in `web/fields.go`, as the app reads them; the API keeps Western digits only |
+| D8: a list's filter written wrong is refused | 31 Dec 2026 | Entries' list and its count answer `badRequest` (400) for a `from` or a `to` not written as 2026-01-31, or a `number` that is no whole number, instead of every entry; an empty one still narrows nothing (the owner, findings row 748) |
 
 
 ## Every screen
@@ -77,6 +78,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `unknownEntry` (200 in `failed`) | an id not the project's, or not seen | «هذا القيد لم يعد هنا.» (`approvals.unknownEntry`) | `entries.ApproveEach`, `entries.startOf` | - | - | FR-19, AC-19.2 |
 | `invalidFileType` (400) | a file neither a picture nor a PDF | «يمكن حفظ صورة أو ملف PDF فقط.» (`attachments.invalidFileType`) | `attachments.Keep` | partial | partial (`accept`) | NFR-06 |
 | `imageTooLarge` (400) | a picture of 1 MB or more | «يجب أن تكون الصورة أقل من 1 ميجابايت.» (`attachments.imageTooLarge`) | `attachments.Keep` | attachments/picture_compression.dart | no | NFR-06 |
+| `badRequest` (400) | a list's filter written wrong: a `from` or a `to` not written as 2026-01-31, a `number` that is no whole number (D8) | - | `entries.searchOf` | picker: entries/searched_entries.dart sends the chosen days and a whole number | picker: entries.templ, `type="date"` and `type="number"` | the owner, 31 Dec 2026, findings row 748 |
 
 ## Accounts (accounts, transfers, checks, history)
 

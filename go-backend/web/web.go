@@ -213,8 +213,13 @@ func draw(w http.ResponseWriter, r *http.Request, status int, components ...temp
 	}
 }
 
-// failed answers a database that failed, as the API answers it: 500, its error kept for the request's log line (findings row 726).
+// failed answers err as the API answers it: a refusal with its own status, such as a list's filter written wrong (findings row 748), and a
+// database that failed with 500, its error kept for the request's log line (findings row 726).
 func failed(w http.ResponseWriter, r *http.Request, err error) {
+	if refused, ok := errors.AsType[changes.Refusal](err); ok {
+		http.Error(w, http.StatusText(refused.Status), refused.Status)
+		return
+	}
 	problem.Failed(r.Context(), err)
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
