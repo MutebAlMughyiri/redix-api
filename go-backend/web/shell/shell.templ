@@ -5,11 +5,8 @@ package shell
 
 import (
 	"strconv"
-	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // htmxConfig has htmx swap a refusal, answered 422 with its form, and keep its own styles out of the page (#161 S4); settle new content at once:
@@ -130,64 +127,9 @@ templ logo() {
 	@templ.Raw(logoSVG)
 }
 
-// side is the side menu, like a project explorer, folded by a keyboard character or Alt+1 (#161 R7); the project's name is the top bar's, not
-// shown twice (the owner, 24 Nov 2026).
-templ side(p Page) {
-	<aside id="web.sideMenu" class="side" aria-label={ p.Words.Of(translations.WebSideMenu) }>
-		<div class="side-head">
-			<label id="web.fold" class="fold" for="web.view.sideMenu" data-tip={ p.shortcut(translations.WebCollapse, "Alt+1") }>{ p.foldArrow() }</label>
-		</div>
-		@tree(p)
-	</aside>
-}
-
-// tree is the side menu's items, those used every day and then More - its arrow alone, in the middle, its word read only by a screen reader -
-// folded until it is clicked, over those used now and then (findings rows 307, 311): one whose feature is built opens its tab, one that hands a file over hands it, the others stand gray (#161 R15).
-templ tree(p Page) {
-	<ul id="web.tree" class="tree">
-		@treeItems(p, dailyMenu)
-		<li id="web.tree.more">
-			<details id="web.more" class="more" open?={ p.foldedOpen() }>
-				<summary id="web.more.toggle" aria-label={ p.Words.Of(translations.HistoryMore) }><span id="web.more.arrow" class="arrow" aria-hidden="true">{ Arrow }</span></summary>
-				<ul id="web.moreItems" class="tree">
-					@treeItems(p, foldedMenu)
-				</ul>
-			</details>
-		</li>
-	</ul>
-}
-
-// treeItems are items of the side menu, every one drawn: gray while its feature is not built, or with its reason while p's caller may not open
-// it (redix-api #208 R1, D13).
-templ treeItems(p Page, items []menuItem) {
-	for _, item := range items {
-		<li id={ "web.tree." + item.name }>
-			if p.itemRefusal(item) == "" {
-				@itemLink(p, item, false)
-			} else {
-				<span id={ "web.item." + item.name } class="parked" aria-disabled="true" title={ p.itemRefusal(item) }>{ p.Words.Of(item.title) }</span>
-			}
-		</li>
-	}
-}
-
 // RefusedTab is a tab asked for by its address by someone who may not open it: its reason, and nothing else (redix-api #208 R9).
 templ RefusedTab(p Page, reason string) {
 	<p id="web.tab.refused" class="hint">{ reason }</p>
-}
-
-// itemLink is a built item's link, marked while its tab is in front.
-templ itemLink(p Page, item menuItem, outOfBand bool) {
-	<a id={ "web.item." + item.name } href="#" hx-get={ "/tab/" + item.name } hx-target="[id='web.content']" aria-current={ strconv.FormatBool(item.name == p.View.Active) } { SwapOutOfBand(outOfBand)... }>{ p.Words.Of(item.title) }</a>
-}
-
-// itemLinks are every built item's link, carried beside a tab's content so the one in front is marked; the items themselves stay in place.
-templ itemLinks(p Page) {
-	for _, item := range sideMenu {
-		if p.itemRefusal(item) == "" {
-			@itemLink(p, item, true)
-		}
-	}
 }
 
 // tabsRow is the arrow that brings the side menu back, the open tabs, and the View menu, whose ticks the whole shell's look follows (#161 R9),
@@ -289,175 +231,6 @@ templ AccountWho(p Page, outOfBand bool) {
 			<small id="web.accountMenu.email" class="hint">{ email }</small>
 		}
 	</div>
-}
-
-// signInForm is the sign-in, in the content area: what the app's sign-in has - the email or mobile a code is sent for, and Google beside it for a
-// day the mail is down (redix-api #190 R1, R16, R20) - with the language at its foot, since Settings cannot be reached before signing in (#161 R2, R12, R19). No
-// REDIX heading: the frame's bar already names it beside the logo (the owner, 11 Dec 2026). message is the word key of a refusal, or "".
-templ signInForm(p Page, message string, login string) {
-	<div class="signin">
-		<form
-			id="signIn.form"
-			hx-post="/sign-in"
-			hx-target="closest .signin"
-			hx-swap="outerHTML"
-			data-no-connection={ p.Words.Of(translations.SignInNoConnection) }
-			hx-on::send-error={ templ.JSUnsafeFuncCall(SayNoConnection) }
-		>
-			<p id="signIn.hint" class="hint">{ p.Words.Of(translations.SignInHint) }</p>
-			<div class="field">
-				<label id="signIn.login.label" for="signIn.login">{ p.Words.Of(translations.SignInEmailOrMobile) }</label>
-				<input id="signIn.login" name="login" autocomplete="username" autofocus required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ login }/>
-			</div>
-			@FormMessage(p, "signIn.message", message)
-			<button id="signIn.sendCode" class="primary" type="submit">{ p.Words.Of(translations.SignInSendCode) }</button>
-			@signInAgreement(p)
-			if p.google {
-				<p id="signIn.or" class="or">{ p.Words.Of(translations.SignInOr) }</p>
-				<a id="signIn.google" class="google" href="/google/start">
-					@googleMark()
-					<span id="signIn.google.label">{ p.Words.Of(translations.SignInGoogle) }</span>
-				</a>
-			}
-			@storesLine(p)
-			<div class="form-language">
-				@languageChoice(p)
-			</div>
-		</form>
-	</div>
-}
-
-// storesLine is the line under the sign-in form naming every store REDIX's app is meant for, each opening REDIX's page there once the instance's
-// settings name it, gray saying why until then (redix-api #162 R1, R4, R5).
-templ storesLine(p Page) {
-	<p id="signIn.stores" class="hint stores">
-		{ p.Words.Of(translations.SignInStores) }
-		for i, store := range p.stores {
-			if i > 0 {
-				<span aria-hidden="true">{ " · " }</span>
-			}
-			if store.address != "" {
-				<a id={ "stores." + store.name } href={ templ.SafeURL(store.address) } target="_blank" rel="noopener"><bdi>{ p.Words.Of("stores." + store.name) }</bdi></a>
-			} else {
-				<span id={ "stores." + store.name } class="parked" aria-disabled="true" title={ p.Words.Of(translations.StoresNotYet) }><bdi>{ p.Words.Of("stores." + store.name) }</bdi></span>
-			}
-		}
-	</p>
-}
-
-// signInAgreement is the line under Send code, for everyone: signing in agrees to the terms of use and the privacy policy, each name a link to its
-// page, as on the app's sign-in (findings row 441).
-templ signInAgreement(p Page) {
-	{{ before, between, after := agreementParts(p.Words.Of(translations.SignInAgreement)) }}
-	<p id="signIn.agreement" class="hint agreement">
-		{ before }<a id="legal.terms" href="/terms" target="_blank" rel="noopener">{ p.Words.Of(translations.LegalTerms) }</a>{ between }<a id="legal.privacy" href="/privacy" target="_blank" rel="noopener">{ p.Words.Of(translations.LegalPrivacy) }</a>{ after }
-	</p>
-}
-
-// googleMark is Google's own G, which its sign-in button carries, in Google's colors in both themes (redix-api #188 D6).
-templ googleMark() {
-	<svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
-		<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
-		<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
-		<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
-		<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
-	</svg>
-}
-
-// telegramMark is Telegram's own mark, its plane white on its blue, beside the link to REDIX's bot (redix-api #215; the owner, 13 Dec 2026),
-// drawn as googleMark is.
-templ telegramMark() {
-	<svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-		<circle cx="12" cy="12" r="12" fill="#FFFFFF"></circle>
-		<path fill="#26A5E4" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"></path>
-	</svg>
-}
-
-// googleBack is the page Google's return answers in the browser for a moment (redix-api #188 D9): message, and the browser sent on to link by
-// itself, the button there for a browser that waits for a tap; no button when there is nowhere to go. It is drawn on the API's address too,
-// where the web's stylesheet is not, so it carries its few lines of style.
-templ googleBack(p Page, message string, link string) {
-	<!DOCTYPE html>
-	<html lang={ p.Language } dir={ p.direction() }>
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>REDIX</title>
-			if link != "" {
-				<meta http-equiv="refresh" content={ "0;url=" + link }/>
-			}
-			<style>
-				:root { --accent: #006A67; --on-accent: #FFFFFF; --content: #FBFDFC; --text: #161D1C; color-scheme: light dark; }
-				@media (prefers-color-scheme: dark) { :root { --accent: #80D5D0; --on-accent: #003735; --content: #141918; --text: #DDE4E2; } }
-				body { margin: 0; background: var(--content); color: var(--text); font: 15px/1.6 system-ui, "Segoe UI", "Noto Sans Arabic", sans-serif; }
-				.back { max-width: 360px; margin: 0 auto; padding: 32px 20px; display: flex; flex-direction: column; gap: 16px; }
-				.back svg { width: 40px; height: 40px; border-radius: 9px; }
-				.back p { margin: 0; }
-				.back a { display: grid; place-items: center; height: 40px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
-			</style>
-		</head>
-		<body>
-			<main id="googleBack" class="back">
-				@logo()
-				<p id="googleBack.message">{ p.Words.Of(message) }</p>
-				if link != "" {
-					<a id="signIn.googleOpenApp" href={ templ.SafeURL(link) }>{ p.Words.Of(translations.SignInGoogleOpenApp) }</a>
-				}
-			</main>
-		</body>
-	</html>
-}
-
-// codeForm is the code a sign-in waits for, in the sign-in's place, as the app's screen has it (redix-api #190 R6, R14, R18): Back to the email,
-// where the code went, the minutes it may still be typed, counted down, the code, and another one whenever asked for (the owner, 11 Dec 2026).
-// byTelegram, the first-time steps and the link to the instance's bot, telegram, stand under the sent line (redix-api #215 D13).
-templ codeForm(p Page, login string, byTelegram bool, telegram string) {
-	<div class="signin" hx-on::load={ templ.JSUnsafeFuncCall(CountCodeDown) }>
-		<form
-			id="signIn.codeForm"
-			hx-post="/sign-in/code"
-			hx-target="closest .signin"
-			hx-swap="outerHTML"
-			data-no-connection={ p.Words.Of(translations.SignInNoConnection) }
-			hx-on::send-error={ templ.JSUnsafeFuncCall(SayNoConnection) }
-		>
-			<button id="signIn.back" class="quiet-button" type="button" hx-post="/sign-in/back" hx-include="closest form" hx-params="login">{ p.Words.Of(translations.CommonBack) }</button>
-			<h1 id="signIn.codeTitle">{ p.Words.Of(translations.SignInCodeTitle) }</h1>
-			if byTelegram {
-				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(translations.SignInCodeSentToTelegram) }</p>
-				<p id="signIn.telegramFirstTime" class="hint">{ p.Words.Of(translations.SignInTelegramFirstTime) }</p>
-				<a id="signIn.openTelegram" class="quiet-button" href={ templ.SafeURL(telegram) } target="_blank" rel="noopener">
-					@telegramMark()
-					{ p.Words.Of(translations.SignInOpenTelegram) }
-				</a>
-			} else if users.IsMobile(login) {
-				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(translations.SignInCodeSentForMobile) }</p>
-			} else {
-				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(translations.SignInCodeSent, login) }</p>
-			}
-			@CodeTimer(p, "signIn.codeTimer")
-			<input id="signIn.codeLogin" type="hidden" name="login" value={ login }/>
-			<div class="field">
-				<label id="signIn.code.label" for="signIn.code">{ p.Words.Of(translations.SignInCodeTitle) }</label>
-				<input id="signIn.code" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required { CodeField()... }/>
-			</div>
-			@FormMessage(p, "signIn.message", "")
-			<button id="signIn.submit" class="primary" type="submit">{ p.Words.Of(translations.SignInSubmit) }</button>
-			<button id="signIn.anotherCode" class="quiet-button" type="button" hx-post="/sign-in" hx-include="closest form" hx-params="login">{ p.Words.Of(translations.SignInAnotherCode) }</button>
-		</form>
-	</div>
-}
-
-// CodeTimer is the line under a code that CountCodeDown counts down, and that then says the code has expired (the owner, 11 Dec 2026): one line
-// for sign-in and My email, so the two count alike (redix-api findings row 508).
-templ CodeTimer(p Page, id string) {
-	<p
-		id={ id }
-		class="hint"
-		data-seconds={ strconv.Itoa(int(auth.CodeLifetime / time.Second)) }
-		data-expires-in={ p.Words.Of(translations.SignInCodeExpiresIn) }
-		data-expired={ p.Words.Of(translations.SignInCodeExpired) }
-	></p>
 }
 
 // FormMessage is the line that says why a form's step was refused, hidden while nothing is, so a refusal swaps only it and the rest of the form,
