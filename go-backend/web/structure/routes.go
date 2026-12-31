@@ -30,14 +30,12 @@ func Map(mux *http.ServeMux, shared shell.Site) {
 	mux.HandleFunc("POST /structure/reorder", s.Working(s.reorderStructure))
 	mux.HandleFunc("POST /structure/category/{id}/reorder", s.Working(s.reorderStructure))
 	mux.HandleFunc("GET /popup/table/{item}/{id}", s.Shaper(access.SeeStructure, s.tablePopup))
-	mux.HandleFunc("POST /table/{item}/new/add", s.Working(s.keepTable(newTable)))
 	for _, action := range tableActions {
 		mux.HandleFunc("POST /table/{item}/{id}/"+action.path, s.Working(s.keepTable(action)))
 	}
 	mux.HandleFunc("POST /table/{item}/reorder", s.Shaper(access.EditTables, s.reorderTables))
 	mux.HandleFunc("GET /details/column/{id}", s.Shaper(access.SeeStructure, s.columnDetails))
 	mux.HandleFunc("GET /popup/column/{id}", s.Shaper(access.SeeStructure, s.columnPopup))
-	mux.HandleFunc("POST /column/new/add", s.Working(s.keepColumn(newColumn)))
 	for _, action := range columnActions {
 		mux.HandleFunc("POST /column/{id}/"+action.path, s.Working(s.keepColumn(action)))
 	}

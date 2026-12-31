@@ -106,17 +106,15 @@ type tableAction struct {
 	adds, deletes bool
 }
 
-// newTable is what New table posts, on the path of a table still new.
-var newTable = tableAction{path: "add", needs: access.AddTables, adds: true, act: func(c changes.Change, _ *http.Request, _ shell.Page, asked tableAsked, typed *tableTyped) error {
-	table, err := typed.newTable()
-	if err == nil {
-		_, err = contracts.CreateTable(c, asked.item.ID, table)
-	}
-	return err
-}}
-
-// tableActions are what a table's popup does to the table the path names.
+// tableActions are what a table's popup does: New table on the path of a table still new (id new), the others to the table the path names.
 var tableActions = []tableAction{
+	{path: "add", needs: access.AddTables, adds: true, act: func(c changes.Change, _ *http.Request, _ shell.Page, asked tableAsked, typed *tableTyped) error {
+		table, err := typed.newTable()
+		if err == nil {
+			_, err = contracts.CreateTable(c, asked.item.ID, table)
+		}
+		return err
+	}},
 	{path: "edit", needs: access.EditTables, act: editTable},
 	{path: "delete", needs: access.DeleteTables, deletes: true, act: func(c changes.Change, _ *http.Request, _ shell.Page, asked tableAsked, _ *tableTyped) error {
 		return contracts.DeleteTable(c, asked.item.ID, asked.table.ID)

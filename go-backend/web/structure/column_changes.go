@@ -27,13 +27,11 @@ type columnAction struct {
 	adds, removes bool
 }
 
-// newColumn is what New column posts, on the path of a column still new.
-var newColumn = columnAction{path: "add", needs: access.AddColumns, adds: true, act: func(c changes.Change, _ structure.Column, typed columnTyped) (uuid.UUID, error) {
-	return structure.AddColumn(c, structure.ColumnRequest{Name: typed.name, Holds: typed.holds, ShowInReports: typed.showInReports, Choices: typed.choiceNames()})
-}}
-
-// columnActions are what a column's popup does to the column the path names.
+// columnActions are what a column's popup does: New column on the path of a column still new (id new), the others to the column the path names.
 var columnActions = []columnAction{
+	{path: "add", needs: access.AddColumns, adds: true, act: func(c changes.Change, _ structure.Column, typed columnTyped) (uuid.UUID, error) {
+		return structure.AddColumn(c, structure.ColumnRequest{Name: typed.name, Holds: typed.holds, ShowInReports: typed.showInReports, Choices: typed.choiceNames()})
+	}},
 	{path: "edit", needs: access.EditColumns, act: func(c changes.Change, column structure.Column, typed columnTyped) (uuid.UUID, error) {
 		return column.ID, editColumn(c, column, typed)
 	}},
