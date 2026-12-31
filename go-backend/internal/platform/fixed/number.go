@@ -38,6 +38,30 @@ func (n Number) Plain() string { return strings.TrimSuffix(strings.TrimRight(n.S
 // column's value as its entry is typed again (the owner, 28 Dec 2026).
 func (n Number) TwoDecimals() string { return big.NewRat(int64(n), scale).FloatString(2) }
 
+// Grouped writes the number as the app, the web and the report files show it: exactly two decimals and thousands separators, 1,234.50, rounded
+// half away from zero from the kept decimals; a quantity, a number column's value and a percent of completion among them (the owner, 28 Dec
+// 2026), and what a search matches an amount by (redix-api #235 D7). Its sign is the rounded value's, so one that rounds to nothing, -0.004,
+// writes 0.00, never a zero drawn as a negative (NFR-04, redix-api findings row 724). The one writer of a grouped number.
+func (n Number) Grouped() string {
+	sign, value := "", int64(n)
+	if value < 0 {
+		sign, value = "-", -value
+	}
+	cents := (value + 50) / 100
+	if cents == 0 {
+		sign = ""
+	}
+	digits := strconv.FormatInt(cents/100, 10)
+	var whole strings.Builder
+	for index, digit := range digits {
+		if index > 0 && (len(digits)-index)%3 == 0 {
+			whole.WriteByte(',')
+		}
+		whole.WriteRune(digit)
+	}
+	return fmt.Sprintf("%s%s.%02d", sign, whole.String(), cents%100)
+}
+
 // Parse reads a decimal such as "700", "12.5" or "-0.0001"; more than four decimals round half away from zero.
 func Parse(text string) (Number, error) {
 	text = strings.TrimSpace(text)

@@ -71,7 +71,7 @@ var cellKinds = [...]struct {
 	format   string
 	text     func(fixed.Number) string
 	centered bool
-}{Text: {}, Day: {}, Centered: {centered: true}, Price: {MoneyFormat, Money, true}, Measure: {NumberFormat, Number, true}}
+}{Text: {}, Day: {}, Centered: {centered: true}, Price: {MoneyFormat, Money, true}, Measure: {NumberFormat, fixed.Number.Grouped, true}}
 
 // Column is a column of a table: its header, how its cells are written, the choices a list's cells take (redix-api #129), whether a cell may be
 // left empty - unless entry requires the column (the owner, 13 Nov 2026) - and whether it is «المرفق», whose cell opens its row's file.

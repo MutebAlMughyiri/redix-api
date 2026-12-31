@@ -53,7 +53,7 @@ func Holds(typed string, amount fixed.Number, words ...string) bool {
 		return true
 	}
 	if amount != 0 {
-		words = append(words, plain(amount), grouped(amount))
+		words = append(words, plain(amount), amount.Grouped())
 	}
 	return strings.Contains(searchable(strings.Join(words, " ")), sought)
 }
@@ -75,21 +75,4 @@ func plain(amount fixed.Number) string {
 	written := amount.String()
 	written = written[:len(written)-2]
 	return strings.TrimSuffix(strings.TrimRight(written, "0"), ".")
-}
-
-// grouped is amount as "#,0.00" wrote it: thousands grouped, two decimals.
-func grouped(amount fixed.Number) string {
-	written := amount.String()
-	written = written[:len(written)-2]
-	sign := ""
-	if strings.HasPrefix(written, "-") {
-		sign, written = "-", written[1:]
-	}
-	whole, decimals, _ := strings.Cut(written, ".")
-	var parts []string
-	for len(whole) > 3 {
-		parts = append([]string{whole[len(whole)-3:]}, parts...)
-		whole = whole[:len(whole)-3]
-	}
-	return sign + strings.Join(append([]string{whole}, parts...), ",") + "." + decimals
 }

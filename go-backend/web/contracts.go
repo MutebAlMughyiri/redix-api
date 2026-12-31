@@ -80,7 +80,7 @@ func contractRemaining(contract contracts.View) string {
 func contractTerms(contract contracts.View) string {
 	switch {
 	case contract.UnitPrice > 0 && contract.Quantity > 0:
-		return money(contract.UnitPrice) + " × " + statement.Number(contract.Quantity)
+		return money(contract.UnitPrice) + " × " + contract.Quantity.Grouped()
 	case contract.UnitPrice > 0:
 		return money(contract.UnitPrice)
 	}

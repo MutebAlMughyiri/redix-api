@@ -51,7 +51,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				} else {
 					<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
 					<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
-					<span id="summary.completion" class="label">{ labelled(p.words.Of("summary.completion"), statement.Number(summary.CompletionPercent)+"%") }</span>
+					<span id="summary.completion" class="label">{ labelled(p.words.Of("summary.completion"), summary.CompletionPercent.Grouped()+"%") }</span>
 					<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
 					if summary.WasReconciled {
 						<span id="summary.difference" class="label">{ labelled(p.words.Of("summary.difference"), money(summary.ReconciliationDifference)) }</span>

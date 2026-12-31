@@ -207,7 +207,7 @@ func reportValue(row entries.ReportRow, at int, column entries.ReportColumn) str
 	case err == nil && column.Holds == structure.Money:
 		return statement.Money(number)
 	case err == nil && column.Holds == structure.Number:
-		return statement.Number(number)
+		return number.Grouped()
 	}
 	return row.Values[at]
 }
