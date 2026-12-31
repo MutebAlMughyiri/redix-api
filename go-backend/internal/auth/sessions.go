@@ -20,9 +20,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -53,19 +50,6 @@ type Opened struct {
 	RefreshToken string
 }
 
-// MapSessions routes POST /auth/sign-in-code/finish and /auth/refresh, open without a session; and /auth/sign-out and /auth/biometrics, for a
-// signed-in person.
-func MapSessions(router *web.Router, gate *access.Gate, s Sessions) {
-	// Signs in with the code sent, by email or Telegram, and answers the session: its tokens, the caller's permissions and their default project.
-	router.Handle("POST", "/auth/sign-in-code/finish", s.signIn)
-	// Renews a session with its refresh token, which a new one replaces; keep only the newest.
-	router.Handle("POST", "/auth/refresh", s.refresh)
-	// Signs out this install only; the account's other devices stay signed in.
-	router.Handle("POST", "/auth/sign-out", gate.SignedIn(s.signOut))
-	// Turns fingerprint or face sign-in on or off for this phone.
-	router.Handle("POST", "/auth/biometrics", gate.SignedIn(s.setBiometrics))
-}
-
 // session is an open session, as every one of these endpoints answers it (Session).
 type session struct {
 	AccessToken          string              `json:"accessToken"`
@@ -80,13 +64,6 @@ type session struct {
 	Mobile               string              `json:"mobile"`
 	// NumberOfRows is how many rows each of the person's lists reads at a time, which Settings shows and changes (redix-api #235 R9).
 	NumberOfRows int64 `json:"numberOfRows"`
-}
-
-// signInRequest is the body POST /auth/sign-in-code/finish (UC-002) reads: the login and install the code was asked with, and the code.
-type signInRequest struct {
-	Login   string `json:"login"`
-	Install string `json:"install"`
-	Code    string `json:"code"`
 }
 
 // SignIn opens a session on a new device, install's, for whoever holds the address the code for login was sent to, typed (redix-api #190 R1): the
@@ -159,25 +136,6 @@ func holderOf(ctx context.Context, q *store.Queries, address string, now moment.
 	return user, users.Add(ctx, q, user, user.ID, now)
 }
 
-// signIn opens a session with the code the email brought (FR-01, AC-01.1) and records it in History: codeWrong (400).
-func (s Sessions) signIn(w http.ResponseWriter, r *http.Request) {
-	var request signInRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	if len(request.Install) > InstallMaxLength {
-		problem.Status(w, r, http.StatusBadRequest)
-		return
-	}
-	opened, err := s.SignIn(r.Context(), request.Login, request.Code, request.Install, web.Language(r))
-	s.reply(w, r, opened, err)
-}
-
-// refreshRequest is the body POST /auth/refresh (UC-002) reads.
-type refreshRequest struct {
-	RefreshToken string `json:"refreshToken"`
-}
-
 // Renew renews a session from its device's refresh token: the rule refresh answers the app with, which the web's pages renew their cookie with
 // (redix-api #161 S1). A session that had ended unused, which a phone's fingerprint or face opens again (UC-011), is recorded as a sign-in by it
 // (redix-api #190 R8). The token it replaced last renews too, read and renewed in one transaction, so a renewal whose answer was lost, or two at
@@ -206,16 +164,6 @@ func (s Sessions) Renew(ctx context.Context, refreshToken string) (opened Opened
 	})
 }
 
-// refresh renews a session with its device's refresh token, which it replaces (#126 R6). An unknown, revoked or expired one answers sessionExpired.
-func (s Sessions) refresh(w http.ResponseWriter, r *http.Request) {
-	var request refreshRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	opened, err := s.Renew(r.Context(), request.RefreshToken)
-	s.reply(w, r, opened, err)
-}
-
 // SignOut ends the session on session's device, and only that one: the rule signOut answers the app with, which the web's Sign out shares
 // (redix-api #161 S1). The error is the database's.
 func (s Sessions) SignOut(ctx context.Context, session credentials.Session) error {
@@ -228,66 +176,12 @@ func (s Sessions) SignOut(ctx context.Context, session credentials.Session) erro
 	})
 }
 
-// signOut ends the session on this device, and only this one (UC-062), and records it.
-func (s Sessions) signOut(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	if err := s.SignOut(r.Context(), caller.Session); err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// biometricsRequest is the body POST /auth/biometrics (UC-011) reads.
-type biometricsRequest struct {
-	On bool `json:"on"`
-}
-
-// setBiometrics turns fingerprint or face on or off for this phone (UC-011, FR-35) and records it. The check runs on the phone; the server only
-// remembers it, so the session stops timing out; the token is renewed, so turning it off starts the session timeout, Sessions__IdleTimeout, from now.
-func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request biometricsRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	now := moment.Of(s.clock.Now())
-	action := history.TurnOffBiometrics
-	if request.On {
-		action = history.TurnOnBiometrics
-	}
-	var opened Opened
-	err := s.database.InTx(r.Context(), func(q *store.Queries) error {
-		user, device, err := userAndDeviceOf(r.Context(), q, caller.Session)
-		if err != nil {
-			return err
-		}
-		device.UsesBiometrics = request.On
-		opened = Opened{User: user, Device: device}
-		opened.RefreshToken = renew(&opened.Device, now, s.idle)
-		if err := renewDevice(r.Context(), q, opened.Device); err != nil {
-			return err
-		}
-		return history.Write(r.Context(), q, now, user.ID, action, history.Change{Table: "Users", RecordID: user.ID})
-	})
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	s.answer(w, r, opened)
-}
-
 // userAndDeviceOf is session's user and its device, read through q inside the change that renews the device, so a renewal at the same moment is
 // read after it (findings row 688); the error is the database's, when either cannot be read.
 func userAndDeviceOf(ctx context.Context, q *store.Queries, session credentials.Session) (store.User, store.Device, error) {
 	user, err := q.UserWithID(ctx, session.UserID)
 	device, deviceErr := q.DeviceWithID(ctx, session.DeviceID)
 	return user, device, cmp.Or(err, deviceErr)
-}
-
-// reply answers the app with opened, or with why it was not.
-func (s Sessions) reply(w http.ResponseWriter, r *http.Request, opened Opened, err error) {
-	if !changes.Answered(w, r, err) {
-		s.answer(w, r, opened)
-	}
 }
 
 // AccessToken is a new access token for opened, and when it expires.
@@ -298,30 +192,5 @@ func (s Sessions) AccessToken(opened Opened) (string, time.Time) {
 func renewDevice(ctx context.Context, q *store.Queries, device store.Device) error {
 	return q.RenewDevice(ctx, store.RenewDeviceParams{
 		ID: device.ID, RefreshTokenHash: device.RefreshTokenHash, PreviousRefreshTokenHash: device.PreviousRefreshTokenHash, RefreshExpiresAt: device.RefreshExpiresAt, LastSeenAt: device.LastSeenAt, UsesBiometrics: device.UsesBiometrics,
-	})
-}
-
-// answer is opened's session with a new access token, naming the default project as projects.DefaultOf decides it, "" while there is none.
-func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) {
-	user, device := opened.User, opened.Device
-	held, err := s.book.Of(r.Context(), user.ID)
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	defaultProject, err := projects.DefaultOf(r.Context(), s.database.Queries(), user.ID, held)
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	defaultProjectID := ""
-	if defaultProject != uuid.Nil {
-		defaultProjectID = defaultProject.String()
-	}
-	accessToken, expiresAt := s.AccessToken(opened)
-	web.JSON(w, r, http.StatusOK, session{
-		AccessToken: accessToken, AccessTokenExpiresAt: moment.Of(expiresAt), RefreshToken: opened.RefreshToken,
-		Permissions: held.Everywhere(), DefaultProjectID: defaultProjectID, UsesBiometrics: device.UsesBiometrics,
-		UserID: user.ID, DisplayName: user.DisplayName, Email: user.Email, Mobile: user.Mobile, NumberOfRows: user.NumberOfRows,
 	})
 }
