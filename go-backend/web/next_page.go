@@ -13,11 +13,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 )
 
-// nextPages are the lists the web draws a page at a time, by their tab's name (redix-api #235 R5, D3): each draws the page after the row the
-// request's before names, with the tab's search and filter, as the rows it adds under those shown and the mark that asks the next. A before
-// that names no row of the list any more is errListChanged.
-var nextPages = map[string]tab{"suppliers": site.suppliersNext, "documents": site.documentsNext, "contracts": site.contractsNext, "approvals": site.approvalsNext, "notifications": site.notificationsNext, "reports": site.reportsNext, "joinRequests": site.joinRequestsNext, "requests": site.requestsNext, "registered": site.registeredNext, "entries": site.entriesNext}
-
 // errListChanged is a next page asked after a row its list no longer holds (redix-api #235 D6): the tab is drawn again from its first page.
 var errListChanged = errors.New("the list changed under the page asked")
 
@@ -26,7 +21,7 @@ var errListChanged = errors.New("the list changed under the page asked")
 // for a project's list; 403 for whoever may not open its tab.
 func (s site) nextPage(w http.ResponseWriter, r *http.Request, p page) {
 	name := r.PathValue("name")
-	next, paged := nextPages[name]
+	next, paged := s.nexts[name]
 	switch {
 	case !paged, !p.inProject() && !slices.Contains(projectFree, name):
 		http.NotFound(w, r)
@@ -35,7 +30,7 @@ func (s site) nextPage(w http.ResponseWriter, r *http.Request, p page) {
 		s.forbidden(w, r, p, tabNeeds[name][0])
 		return
 	}
-	drawn, err := next(s, r, p)
+	drawn, err := next(r, p)
 	if errors.Is(err, errListChanged) {
 		query := r.URL.Query()
 		query.Del("before")
@@ -43,7 +38,7 @@ func (s site) nextPage(w http.ResponseWriter, r *http.Request, p page) {
 		p.searching = searchOpen(query)
 		w.Header().Set("HX-Retarget", "[id='web.content']")
 		w.Header().Set("HX-Reswap", "innerHTML")
-		drawn, err = contents[name](s, r, p)
+		drawn, err = s.contents[name](r, p)
 	}
 	if err != nil {
 		failed(w, r, err)

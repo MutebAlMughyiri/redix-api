@@ -58,9 +58,9 @@ const (
 )
 
 // viewOf is the view r's cookies keep; every bar, the side menu and the home's summary shown until a person hides them, and Home open first, as
-// the app opens on a project's home (redix-api #165). A tab no feature opens is dropped. The project is the one the tab the request came from
+// the app opens on a project's home (redix-api #165). A tab contents holds no drawer of is dropped. The project is the one the tab the request came from
 // names, its header or its link's query, and the cookie's only for a tab that names none, a page opened afresh (findings row 681).
-func viewOf(r *http.Request) view {
+func viewOf(r *http.Request, contents map[string]tab) view {
 	look := preference(r, lookCookie, url.Values{"top": {"1"}, "status": {"1"}, "side": {"1"}})
 	tabs := preference(r, tabsCookie, url.Values{"tab": {"home"}, "active": {"home"}})
 	v := view{Top: look.Get("top") == "1", Status: look.Get("status") != "0", Side: look.Get("side") == "1",

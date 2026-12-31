@@ -10,6 +10,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -18,8 +21,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 )
 
 // page is one drawing of the shell: who asks, in which language, and what its parts show.
@@ -31,6 +32,8 @@ type page struct {
 	host   string
 	view   view
 	assets assets
+	// contents are the site's built tabs, the side menu drawing one none opens gray (#161 R15).
+	contents map[string]tab
 	// me: the signed-in person; the zero user before anyone signs in.
 	me store.User
 	// searching says whether the tab in front shows its search, and searchOpened that it was just opened, its field taking the cursor (#180).
@@ -109,7 +112,7 @@ func (s site) pageIn(r *http.Request, language string) (page, error) {
 	if err != nil {
 		host = r.Host
 	}
-	p := page{words: s.Words.In(language), language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
+	p := page{words: s.Words.In(language), language: language, theme: themeOf(r), host: host, view: viewOf(r, s.contents), assets: s.assets, contents: s.contents, details: templ.NopComponent,
 		google: s.Google.Ready(), stores: s.stores(), monitoringURL: s.MonitoringURL}
 	p.content = emptyContent(p)
 	return p, nil
@@ -132,7 +135,7 @@ func (s site) front(r *http.Request, p page) (page, error) {
 	if p.recordTitles, err = s.recordTitlesOf(r.Context(), p); err != nil {
 		return p, err
 	}
-	tab, opened := contents[p.view.Active]
+	tab, opened := s.contents[p.view.Active]
 	switch {
 	case !opened:
 	case !p.inProject() && !slices.Contains(projectFree, p.view.Active):
@@ -142,7 +145,7 @@ func (s site) front(r *http.Request, p page) (page, error) {
 	default:
 		front := p.view.recordOf(r)
 		p.searching, p.searchOpened = searchOpen(front.URL.Query()), front.URL.Query().Get("opened") == "1"
-		p.content, err = tab(s, front, p)
+		p.content, err = tab(front, p)
 	}
 	return p, err
 }
@@ -247,3 +250,6 @@ func swapOutOfBand(outOfBand bool) templ.Attributes {
 	}
 	return templ.Attributes{}
 }
+
+// sees says whether p's caller sees tableID's entries.
+func (p page) sees(tableID uuid.UUID) bool { return p.caller.Access.Sees(p.project.ID, tableID) }

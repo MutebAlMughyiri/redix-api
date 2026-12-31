@@ -132,7 +132,7 @@ func (s site) joinRequestOf(ctx context.Context, p page, requestID uuid.UUID) (j
 	if err != nil {
 		return joinRequestShown{}, false, err
 	}
-	ticks, err := s.newUserOf(ctx, p, everyMemberTicked(), "")
+	ticks, err := newUserOf(ctx, s.Database.Queries(), p, everyMemberTicked(), "")
 	if err != nil {
 		return joinRequestShown{}, false, err
 	}
@@ -180,7 +180,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request, p page) {
 	if !ok {
 		return
 	}
-	ticks := p.ticksOf(r.PostForm, shown.ticks)
+	ticks := ticksOf(p, r.PostForm, shown.ticks)
 	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		return users.ApproveJoin(c, shown.joiner.ID, ticks)
 	})

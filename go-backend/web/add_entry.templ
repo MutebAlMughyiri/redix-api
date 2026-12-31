@@ -77,7 +77,7 @@ templ addEntry(p page, form entryForm) {
 templ tableOptions(p page, form entryForm, items []entries.OfferedItem) {
 	for _, item := range items {
 		for _, table := range item.Tables {
-			<option id={ "addEntry.table.option." + tableValue(item.ID, table.ID) } value={ tableValue(item.ID, table.ID) } selected?={ item.ID == form.item.ID && table.ID == form.table.ID }>{ p.tableLabel(item, table) }</option>
+			<option id={ "addEntry.table.option." + tableValue(item.ID, table.ID) } value={ tableValue(item.ID, table.ID) } selected?={ item.ID == form.item.ID && table.ID == form.table.ID }>{ tableLabel(p, item, table) }</option>
 		}
 	}
 }

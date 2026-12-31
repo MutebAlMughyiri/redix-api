@@ -75,7 +75,7 @@ func (s site) itemReportsIn(side reportSide, r *http.Request, p page) (templ.Com
 	shown := itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}
 	if err == nil {
 		c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access, Language: p.caller.Language}
-		shown.addEntry, err = p.addEntryOn(c, entryScope{sides: []structure.Side{side.side}})
+		shown.addEntry, err = addEntryOn(p, c, entryScope{sides: []structure.Side{side.side}})
 	}
 	return itemReportsPage(p, shown), err
 }
@@ -254,7 +254,7 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 		err = nil
 	}
 	if shown.found {
-		shown.addEntry, err = p.addEntryOn(c, shown.scope())
+		shown.addEntry, err = addEntryOn(p, c, shown.scope())
 	}
 	return itemReportPage(p, shown), err
 }

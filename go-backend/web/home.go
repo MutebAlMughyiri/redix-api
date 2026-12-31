@@ -34,6 +34,6 @@ func (s site) homeTab(r *http.Request, p page) (templ.Component, error) {
 
 // waitsForMe says whether the summary shows what waits for p's caller's approval: something waits, and they may approve it, as the app's
 // summary card shows it.
-func (p page) waitsForMe(summary reports.Summary) bool {
+func waitsForMe(p page, summary reports.Summary) bool {
 	return summary.Waiting.Count() > 0 && p.may(access.SeeApprovals)
 }

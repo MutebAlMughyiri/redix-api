@@ -24,9 +24,9 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/assets/redix.css` | The one stylesheet: the color tokens, light and dark, and every part's look |
 | `web/assets/htmx.min.js` | htmx 2.0.11, the one script |
 | `web/page.go` | One drawing of the shell: the page a request draws, its words, its language and its direction |
-| `web/tabs.go` | The side menu's items and the tabs pages open, which of them a built feature opens (`contents`), what each needs, and the open tabs' titles |
+| `web/tabs.go` | The side menu's items and the tabs pages open, what each needs, and the open tabs' titles |
 | `web/scripts.go` | The shell's scripts, constants of our own: its keys, a dragged line, a list's selection and keys, the failure line, a code's countdown, a folded group |
-| `web/web.go` | The web's routes, every page and action one line, and the site every handler hangs on |
+| `web/web.go` | The web's routes, every page and action one line, and the site every handler hangs on, each built feature's tab drawn into it (`contents`) beside its routes, and each list drawn a page at a time (`nexts`) |
 | `web/riyal.templ` | The Saudi Riyal sign every headline figure asks (findings rows 318 and 392) |
 | `web/format.go` | How a figure or a line is written for a person to read - an amount, a figure as a field starts (`typedFigure`), the email beside a name (`emailBeside`), a share, parts joined by a middle dot (`parts`), a caption and its value (`labelled`), a caption and how many it counts (`counted`), as the app's `lib/format/parts_line.dart` writes them - beside `web/dates.go`'s days and times (findings rows 390 and 651) |
 | `web/search.go`, `web/search.templ` | A tab's search: folded until asked for, the keys that are no filter, and `searchHolds` and `searchGroup`, whether a list's search keeps a row and a group |
@@ -105,7 +105,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 
 ## How a feature joins it
 
-A feature never draws a frame of its own. It adds its tab's content to `contents` in `web/tabs.go`, keyed by its side-menu item's name, and the item stops standing gray. Every element it draws gets an id by the rule below. Its rules stay in the backend's owner; where one sits inside a JSON handler, the feature moves it into a function both doors call (#80 D7).
+A feature never draws a frame of its own. It draws its tab's content into the site's `contents` beside its routes in `web/web.go`, keyed by its side-menu item's name, and the item stops standing gray. Every element it draws gets an id by the rule below. Its rules stay in the backend's owner; where one sits inside a JSON handler, the feature moves it into a function both doors call (#80 D7).
 
 ## Every element's id
 

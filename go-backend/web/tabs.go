@@ -24,18 +24,18 @@ import (
 type menuItem struct{ name, title string }
 
 // tab draws a built feature's tab for p's caller in their project. The error is the database's.
-type tab func(s site, r *http.Request, p page) (templ.Component, error)
+type tab func(r *http.Request, p page) (templ.Component, error)
 
-// built says whether a feature opens item's tab; an item none opens stands gray (#161 R15).
-func (item menuItem) built() bool {
-	_, built := contents[item.name]
+// built says whether a feature opens the tab named name; an item none opens stands gray (#161 R15).
+func (p page) built(name string) bool {
+	_, built := p.contents[name]
 	return built
 }
 
 // itemRefusal is why p's caller may not open item, or "" while they may: the permission they lack, or, for an item parked until its feature
 // is built, that it comes in the next release (redix-api #208 R1, findings row 536). The side menu draws a refused item gray with it.
 func (p page) itemRefusal(item menuItem) string {
-	if refusal := p.tabRefusal(item.name); refusal != "" || item.built() {
+	if refusal := p.tabRefusal(item.name); refusal != "" || p.built(item.name) {
 		return refusal
 	}
 	return p.words.Of(translations.CommonNextRelease)
@@ -102,51 +102,6 @@ func (p page) tabRefusal(name string) string {
 // the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321); Import a file and Retrieve, from More info
 // (the owner, 8 Dec 2026); Access existing project, from the project menu, and a join request, from Join requests (redix-api #202).
 var pageTabs = []menuItem{{"addEntry", translations.EntriesNew}, {"changeEntry", translations.EntriesEdit}, {"approvalHistory", translations.ApprovalsHistory}, {"registerProject", translations.ProjectsNew}, {"reconcile", translations.ReconciliationsEnterTitle}, {"accountHistory", translations.AccountsHistory}, {"itemReport", translations.ContractsItem}, {"periodicReport", translations.ReportsPeriodic}, {"myHistory", translations.HistoryMyTitle}, {"newUser", translations.UsersNew}, {"userPermissions", translations.PermissionsTitle}, {"permissionRequest", translations.PermissionRequestsTitle}, {"notifications", translations.NotificationsTitle}, {"registered", translations.RegisteredTitle}, {"loadFile", translations.ProjectsImportFile}, {"retrieve", translations.ProjectsRetrieve}, {"joinProject", translations.ProjectsJoin}, {"joinRequest", translations.JoinRequestTitle}}
-
-// contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
-var contents = map[string]tab{
-	"home":              site.homeTab,
-	"entries":           site.entriesTab,
-	"addEntry":          site.addEntryTab,
-	"approvals":         site.approvalsTab,
-	"accounts":          site.accountsTab,
-	"suppliers":         site.suppliersTab,
-	"contracts":         site.contractsTab,
-	"reports":           site.reportsTab,
-	"expenses":          site.expensesTab,
-	"revenue":           site.revenueTab,
-	"capital":           site.capitalTab,
-	"distributions":     site.distributionsTab,
-	"sales":             site.salesTab,
-	"itemReport":        site.itemReportTab,
-	"periodicReport":    site.periodicReportTab,
-	"projectHistory":    site.projectHistoryTab,
-	"myHistory":         site.myHistoryTab,
-	"users":             site.usersTab,
-	"newUser":           site.newUserTab,
-	"userPermissions":   site.userPermissionsTab,
-	"vat":               site.vatTab,
-	"myPermissions":     site.myPermissionsTab,
-	"items":             site.itemsTab,
-	"columns":           site.columnsTab,
-	"paymentMethods":    site.paymentMethodsTab,
-	"projectInfo":       site.projectInfoTab,
-	"notifications":     site.notificationsTab,
-	"registered":        site.registeredTab,
-	"permissionRequest": site.askTab,
-	"requests":          site.requestsTab,
-	"reconcile":         site.countTab,
-	"accountHistory":    site.accountHistoryTab,
-	"approvalHistory":   site.approvalHistoryTab,
-	"registerProject":   site.registerTab,
-	"changeEntry":       site.changeEntryTab,
-	"documents":         site.documentsTab,
-	"loadFile":          site.loadFileTab,
-	"retrieve":          site.retrieveTab,
-	"joinProject":       site.joinTab,
-	"joinRequests":      site.joinRequestsTab,
-	"joinRequest":       site.joinRequestTab,
-}
 
 // tabTitle is what an open tab is called: the name of the record a record tab shows, when it names one, otherwise its page's word.
 func (p page) tabTitle(item menuItem) string {

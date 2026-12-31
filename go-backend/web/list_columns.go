@@ -33,7 +33,7 @@ func (s site) chooseColumns(w http.ResponseWriter, r *http.Request, p page, call
 		http.NotFound(w, r)
 		return
 	}
-	hidden := viewOf(r).Hidden
+	hidden := viewOf(r, s.contents).Hidden
 	hidden.Del(list)
 	for _, column := range columns {
 		if !slices.Contains(r.PostForm["shown"], column.key) {

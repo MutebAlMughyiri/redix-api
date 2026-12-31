@@ -35,7 +35,7 @@ templ accountsList(p page, shown accountsShown) {
 				id="accounts.transfer"
 				class="quiet-button"
 				type="button"
-				{ gray(p.transferRefusal(shown))... }
+				{ gray(transferRefusal(p, shown))... }
 				hx-get="/details/transfer"
 				hx-target="[id='web.details']"
 			>{ p.words.Of(translations.TransfersButton) }</button>

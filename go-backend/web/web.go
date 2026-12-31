@@ -73,11 +73,18 @@ type Parts struct {
 type site struct {
 	Parts
 	assets assets
+	// contents are what each built feature's tab shows, by its item's name, each drawn into the site beside its routes; an item with none stands
+	// gray until its feature is built (#161 R15).
+	contents map[string]tab
+	// nexts are the lists the web draws a page at a time, by their tab's name (redix-api #235 R5, D3): each draws the page after the row the
+	// request's before names, with the tab's search and filter, as the rows it adds under those shown and the mark that asks the next. A before
+	// that names no row of the list any more is errListChanged.
+	nexts map[string]tab
 }
 
-// newSite is the site drawn from parts.
+// newSite is the site drawn from parts, its features' tabs and lists drawn into it beside their routes.
 func newSite(parts Parts) site {
-	return site{Parts: parts, assets: loadAssets()}
+	return site{Parts: parts, assets: loadAssets(), contents: map[string]tab{}, nexts: map[string]tab{}}
 }
 
 // Routes is every page of the web, behind Go's own cross-origin check, which refuses a form another site posts (#161 R17).
@@ -198,6 +205,57 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /project/{id}", s.viewing(s.chooseProject))
 	mux.HandleFunc("POST /project/{id}/default", s.working(s.starProject))
 	mux.HandleFunc("GET /language/{language}", s.chooseLanguage)
+	s.contents["home"] = s.homeTab
+	s.contents["entries"] = s.entriesTab
+	s.contents["addEntry"] = s.addEntryTab
+	s.contents["approvals"] = s.approvalsTab
+	s.contents["accounts"] = s.accountsTab
+	s.contents["suppliers"] = s.suppliersTab
+	s.contents["contracts"] = s.contractsTab
+	s.contents["reports"] = s.reportsTab
+	s.contents["expenses"] = s.expensesTab
+	s.contents["revenue"] = s.revenueTab
+	s.contents["capital"] = s.capitalTab
+	s.contents["distributions"] = s.distributionsTab
+	s.contents["sales"] = s.salesTab
+	s.contents["itemReport"] = s.itemReportTab
+	s.contents["periodicReport"] = s.periodicReportTab
+	s.contents["projectHistory"] = s.projectHistoryTab
+	s.contents["myHistory"] = s.myHistoryTab
+	s.contents["users"] = s.usersTab
+	s.contents["newUser"] = s.newUserTab
+	s.contents["userPermissions"] = s.userPermissionsTab
+	s.contents["vat"] = s.vatTab
+	s.contents["myPermissions"] = s.myPermissionsTab
+	s.contents["items"] = s.itemsTab
+	s.contents["columns"] = s.columnsTab
+	s.contents["paymentMethods"] = s.paymentMethodsTab
+	s.contents["projectInfo"] = s.projectInfoTab
+	s.contents["notifications"] = s.notificationsTab
+	s.contents["registered"] = s.registeredTab
+	s.contents["permissionRequest"] = s.askTab
+	s.contents["requests"] = s.requestsTab
+	s.contents["reconcile"] = s.countTab
+	s.contents["accountHistory"] = s.accountHistoryTab
+	s.contents["approvalHistory"] = s.approvalHistoryTab
+	s.contents["registerProject"] = s.registerTab
+	s.contents["changeEntry"] = s.changeEntryTab
+	s.contents["documents"] = s.documentsTab
+	s.contents["loadFile"] = s.loadFileTab
+	s.contents["retrieve"] = s.retrieveTab
+	s.contents["joinProject"] = s.joinTab
+	s.contents["joinRequests"] = s.joinRequestsTab
+	s.contents["joinRequest"] = s.joinRequestTab
+	s.nexts["suppliers"] = s.suppliersNext
+	s.nexts["documents"] = s.documentsNext
+	s.nexts["contracts"] = s.contractsNext
+	s.nexts["approvals"] = s.approvalsNext
+	s.nexts["notifications"] = s.notificationsNext
+	s.nexts["reports"] = s.reportsNext
+	s.nexts["joinRequests"] = s.joinRequestsNext
+	s.nexts["requests"] = s.requestsNext
+	s.nexts["registered"] = s.registeredNext
+	s.nexts["entries"] = s.entriesNext
 	return http.NewCrossOriginProtection().Handler(mux)
 }
 

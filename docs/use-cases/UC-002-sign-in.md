@@ -142,4 +142,4 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | A phone's browser opening the web's address gets the phone page: the stores of #162, why, and «فتح موقع الويب على أي حال» (#176 R1, R2, R4) | `web.home`, `web.onAPhone` | `redixweb.PhoneGetsTheAppPageTest.aPhoneBrowserGetsThePhonePageNotTheSignIn` |
 | A computer's browser and a tablet get the sign-in, as before (#176 R3, R5) | `web.onAPhone` | `redixweb.PhoneGetsTheAppPageTest.aComputerBrowserGetsTheSignIn` |
 | «فتح موقع الويب على أي حال» opens the sign-in and keeps the choice on that phone for a year (#176 R7) | `web.webAnyway`, `web.choseTheWeb` | `redixweb.PhoneGetsTheAppPageTest.openTheWebAnywayOpensTheSignInAndKeepsTheChoice` |
-| Every side-menu item opens its tab | `web.contents` | `redixweb.WorkInTheShellTest.settingsOpensInATabFromMyAccountAndNoSideMenuItemStandsGray` |
+| Every side-menu item opens its tab | `web.site.contents` | `redixweb.WorkInTheShellTest.settingsOpensInATabFromMyAccountAndNoSideMenuItemStandsGray` |

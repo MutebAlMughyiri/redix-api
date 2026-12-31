@@ -79,7 +79,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	typed.Set("supplierText", added.Name)
 	front := r.Clone(r.Context())
 	front.URL.RawQuery = typed.Encode()
-	drawn, err := contents[tab](s, front, p)
+	drawn, err := s.contents[tab](front, p)
 	if err != nil {
 		failed(w, r, err)
 		return

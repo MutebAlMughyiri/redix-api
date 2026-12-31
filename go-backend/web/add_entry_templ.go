@@ -424,9 +424,9 @@ func tableOptions(p page, form entryForm, items []entries.OfferedItem) templ.Com
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var22 string
-				templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(p.tableLabel(item, table))
+				templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(tableLabel(p, item, table))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/add_entry.templ`, Line: 80, Col: 209}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/add_entry.templ`, Line: 80, Col: 210}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 				if templ_7745c5c3_Err != nil {

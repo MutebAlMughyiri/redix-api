@@ -14,6 +14,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
@@ -39,10 +40,10 @@ func (s newUserShown) sees(tableID uuid.UUID) bool {
 	return !slices.Contains(s.typed.UnseenTableIDs, tableID)
 }
 
-// newUserOf is New user with typed and refusal, the tables to tick read through the rule the app's route answers (entries.SightTablesOf). The
-// error is the database's.
-func (s site) newUserOf(ctx context.Context, p page, typed users.NewPerson, refusal string) (newUserShown, error) {
-	tables, err := entries.SightTablesOf(ctx, s.Database.Queries(), p.project.ID, p.caller.Access, p.caller.Language)
+// newUserOf is New user with typed and refusal, the tables to tick read through read by the rule the app's route answers (entries.SightTablesOf).
+// The error is the database's.
+func newUserOf(ctx context.Context, read *store.Queries, p page, typed users.NewPerson, refusal string) (newUserShown, error) {
+	tables, err := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access, p.caller.Language)
 	return newUserShown{typed: typed, tables: tables, refusal: refusal}, err
 }
 
@@ -54,7 +55,7 @@ func everyMemberTicked() users.NewPerson {
 
 // newUserTab is New user in its tab (UC-008, redix-api #173), opened from Users.
 func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.newUserOf(r.Context(), p, everyMemberTicked(), "")
+	shown, err := newUserOf(r.Context(), s.Database.Queries(), p, everyMemberTicked(), "")
 	return newUserPage(p, shown), err
 }
 
@@ -66,13 +67,13 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 		s.forbidden(w, r, p, access.AddUsers)
 		return
 	}
-	shown, err := s.newUserOf(r.Context(), p, everyMemberTicked(), "")
+	shown, err := newUserOf(r.Context(), s.Database.Queries(), p, everyMemberTicked(), "")
 	if err != nil {
 		failed(w, r, err)
 		return
 	}
 	form := r.PostForm
-	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: spelling.WesternDigits(form.Get("mobile")), Ticks: p.ticksOf(form, shown)}
+	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: spelling.WesternDigits(form.Get("mobile")), Ticks: ticksOf(p, form, shown)}
 	var created uuid.UUID
 	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		created, err = users.Create(c, typed)
@@ -100,7 +101,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 // ticksOf is what a form holding holdingTicks sends, New user's and a join request's approval (redix-api #202 G2): the role name, the permissions
 // ticked and the tables of shown left unticked (#184), none while p's caller may not tick tables, whose ticks are gray and so never sent
 // (findings row 683).
-func (p page) ticksOf(form url.Values, shown newUserShown) users.Ticks {
+func ticksOf(p page, form url.Values, shown newUserShown) users.Ticks {
 	ticks := users.Ticks{RoleName: form.Get("roleName")}
 	for _, name := range form["permission"] {
 		if permission, known := access.Named(name); known {

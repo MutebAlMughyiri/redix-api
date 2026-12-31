@@ -12,13 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 )
 
 // permissionWords is permissions named as the app names them in a request, joined by the list separator.
@@ -299,9 +300,6 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	draw(w, r, http.StatusOK, requestsList(p, shown), detailsPanel(true))
 }
-
-// sees says whether p's caller sees tableID's entries.
-func (p page) sees(tableID uuid.UUID) bool { return p.caller.Access.Sees(p.project.ID, tableID) }
 
 // readOnlyTick and readOnlyTables are what a tick does on My permissions: nothing, it only shows.
 func readOnlyTick(_ access.Permission) templ.Attributes { return templ.Attributes{"disabled": true} }

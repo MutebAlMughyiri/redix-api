@@ -27,12 +27,12 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				<span id="home.roleName" class="role">{ p.project.RoleName }</span>
 			}
 			<span id="home.headEnd" class="end">
-				@addEntryButton(p, "home.addEntry."+p.project.ID.String(), p.newEntry())
+				@addEntryButton(p, "home.addEntry."+p.project.ID.String(), newEntry(p))
 			</span>
 		</div>
 		<div class="home">
 			<section id="summary.card" class="card summary">
-				if p.waitsForMe(summary) {
+				if waitsForMe(p, summary) {
 					<div id="summary.pending" class="pending">
 						<strong id="summary.pendingCount">{ p.words.Of(translations.SummaryPending, strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
 						if summary.Waiting.ExpensesCount > 0 {

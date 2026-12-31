@@ -22,7 +22,7 @@ import (
 
 // transferRefusal is why p's caller may not move money between shown's accounts, as the app's Transfer button says it: TransferMoney's
 // refusal first, a finished project among them, then two active accounts at least (findings row 598); "" when they may.
-func (p page) transferRefusal(shown accountsShown) string {
+func transferRefusal(p page, shown accountsShown) string {
 	if refusal := p.refusal(access.TransferMoney); refusal != "" || len(shown.active()) > 1 {
 		return refusal
 	}
@@ -61,7 +61,7 @@ func (s site) transferDetails(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w, r, err)
 		return
 	}
-	if !p.inProject() || p.transferRefusal(shown) != "" {
+	if !p.inProject() || transferRefusal(p, shown) != "" {
 		http.NotFound(w, r)
 		return
 	}

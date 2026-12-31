@@ -169,7 +169,7 @@ func (s entryScope) values() url.Values {
 
 // tableLabel is a table as the app's picker names it (EntryTable.labelIn), as every list does (redix-api #193 R38), its item named as the API
 // names it to p's caller (findings row 662).
-func (p page) tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
+func tableLabel(p page, item entries.OfferedItem, table entries.OfferedTable) string {
 	return structure.TableName(table.Name, item.Name)
 }
 

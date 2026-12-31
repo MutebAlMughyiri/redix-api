@@ -63,7 +63,7 @@ func (s site) shellFor(w http.ResponseWriter, r *http.Request, p page) (page, er
 // only the content area changes, the frame stays (#161 R5). A tab opened for one record keeps it (recordTabs).
 func (s site) openTab(w http.ResponseWriter, r *http.Request, p page, caller access.Caller) {
 	name := r.PathValue("name")
-	if _, built := contents[name]; !built {
+	if _, built := s.contents[name]; !built {
 		http.NotFound(w, r)
 		return
 	}
@@ -105,7 +105,7 @@ func (s site) turnFrom(w http.ResponseWriter, r *http.Request, p page, change fu
 // keepView keeps what the View menu, the fold arrows and the two lines chose: the bars, the side menu, its width and the details panel's (#161
 // R9, R10, R18, findings rows 304, 320). The shell already shows the choice; nothing is drawn.
 func (s site) keepView(w http.ResponseWriter, r *http.Request) {
-	v := viewOf(r)
+	v := viewOf(r, s.contents)
 	v.Top, v.Status, v.Side = r.PostFormValue("top") == "on", r.PostFormValue("status") == "on", r.PostFormValue("side") == "on"
 	v.Width = sized(r.PostFormValue("width"), v.Width, narrowest, widest)
 	v.DetailsWidth = sized(r.PostFormValue("details"), v.DetailsWidth, detailsNarrowest, detailsWidest)

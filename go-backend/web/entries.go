@@ -214,7 +214,7 @@ func refusalWord(refused changes.Refusal, action string) string {
 }
 
 // rowID is the id of an entry's row in the list in front: Approvals' card, or the Entries' and the home's row, which an action's answer finds.
-func (p page) rowID(entryID uuid.UUID) string {
+func rowID(p page, entryID uuid.UUID) string {
 	if p.view.Active == "approvals" {
 		return "approvals.card." + entryID.String()
 	}
@@ -223,7 +223,7 @@ func (p page) rowID(entryID uuid.UUID) string {
 
 // changeRefusal is why p's caller may not change row, "" while they may, as the entry's own rule decides it (entries.Row.ChangeRefusal,
 // findings row 398) and the app says it.
-func (p page) changeRefusal(row entries.Row) string {
+func changeRefusal(p page, row entries.Row) string {
 	if row.ChangeRefusal == "" {
 		return ""
 	}
@@ -231,18 +231,18 @@ func (p page) changeRefusal(row entries.Row) string {
 }
 
 // describeRefusal is why p's caller may not change row's description, "" while they may, as entries.Describe decides it (AC-50.2).
-func (p page) describeRefusal(row entries.Row) string {
-	return p.entryRefusal(access.DescribeEntries, row.DescribeRefusal)
+func describeRefusal(p page, row entries.Row) string {
+	return entryRefusal(p, access.DescribeEntries, row.DescribeRefusal)
 }
 
 // removeRefusal is why p's caller may not take row away, "" while they may, as entries.Remove decides it (findings row 376, redix-api #208 R1).
-func (p page) removeRefusal(row entries.Row) string {
-	return p.entryRefusal(row.RemovedWith, row.RemoveRefusal)
+func removeRefusal(p page, row entries.Row) string {
+	return entryRefusal(p, row.RemovedWith, row.RemoveRefusal)
 }
 
 // entryRefusal is why p's caller may not act on an entry with permission: the project finished or the permission missing, then code, the
 // entry's own refusal its row carries, in the app's words (redix-api #225 row 595).
-func (p page) entryRefusal(permission access.Permission, code string) string {
+func entryRefusal(p page, permission access.Permission, code string) string {
 	if reason := p.refusal(permission); reason != "" || code == "" {
 		return reason
 	}

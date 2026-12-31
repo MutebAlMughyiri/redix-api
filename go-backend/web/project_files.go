@@ -79,7 +79,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request, p page) {
 		}
 		answer.rows, _ = refused.Detail.([]projectfile.Refusal)
 		if answer.refusal == "" {
-			answer.notice = p.loadedWords(done)
+			answer.notice = loadedWords(p, done)
 		}
 	}
 	draw(w, r, http.StatusOK, loadFileAnswer(p, answer))
@@ -101,7 +101,7 @@ func (s site) bringsIn(w http.ResponseWriter, r *http.Request, p page, needs acc
 
 // loadedWords is what an import brings, as the app says it: what it adds to the project's tables, or that they hold everything already; and the
 // entries it records, in how many tables, and the report when the file issued one.
-func (p page) loadedWords(done projectfile.Loaded) string {
+func loadedWords(p page, done projectfile.Loaded) string {
 	var adds []string
 	for _, added := range done.Adds {
 		adds = append(adds, p.words.Of("projects.importPart."+added.Part, strconv.Itoa(added.Count)))

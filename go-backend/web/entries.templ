@@ -26,7 +26,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, next nextMark) {
 		<span id="entries.actions" class="head-actions">
 			@searchToggle(p, "entries.searchToggle", "/tab/entries")
 			@columnChooser(p, "entries")
-			@addEntryButton(p, "entries.new", p.newEntry())
+			@addEntryButton(p, "entries.new", newEntry(p))
 		</span>
 	</div>
 	if p.searching {
@@ -87,17 +87,17 @@ templ entryPanel(p page, row entries.Row, shown said) {
 			>{ p.words.Of(translations.ApprovalsReject) }</button>
 		}
 		if row.Status == ledger.Draft {
-			<button id="entry.send" class="primary small" type="button" { gray(cmp.Or(p.refusal(access.SendEntries), p.changeRefusal(row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of(translations.EntriesSend) }</button>
+			<button id="entry.send" class="primary small" type="button" { gray(cmp.Or(p.refusal(access.SendEntries), changeRefusal(p, row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of(translations.EntriesSend) }</button>
 		}
-		<button id="entry.change" class="quiet-button" type="button" { gray(p.changeRefusal(row))... } hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
+		<button id="entry.change" class="quiet-button" type="button" { gray(changeRefusal(p, row))... } hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
 			if row.Status == ledger.Rejected {
 				{ p.words.Of(translations.EntriesFix) }
 			} else {
 				{ p.words.Of(translations.EntriesEdit) }
 			}
 		</button>
-		<button id="entry.describe" class="quiet-button" type="button" { gray(p.describeRefusal(row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=describe" } hx-target="[id='web.details']">{ p.words.Of(translations.EntriesEditDescription) }</button>
-		<button id="entry.remove" class="quiet-button" type="button" { gray(p.removeRefusal(row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of(translations.EntriesRemove) }</button>
+		<button id="entry.describe" class="quiet-button" type="button" { gray(describeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=describe" } hx-target="[id='web.details']">{ p.words.Of(translations.EntriesEditDescription) }</button>
+		<button id="entry.remove" class="quiet-button" type="button" { gray(removeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of(translations.EntriesRemove) }</button>
 	}
 	<dl class="facts">
 		<dt id="entry.status.label">{ p.words.Of(translations.EntriesStatus) }</dt>
@@ -139,7 +139,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	@panelSaid(p, "entry", shown)
 	if shown.asking == "reject" && row.Status == ledger.PendingApproval && p.refusal(access.RejectEntries) == "" {
 		@rejectForm(p, row)
-	} else if shown.asking == "describe" && p.describeRefusal(row) == "" {
+	} else if shown.asking == "describe" && describeRefusal(p, row) == "" {
 		<form id="entry.describeForm" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/describe" } hx-target="[id='web.details']">
 			<textarea id="entry.describeText" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } aria-label={ p.words.Of(translations.ExpensesDescription) }>{ row.Description }</textarea>
 			<span id="entry.describeActions" class="details-actions">
@@ -147,7 +147,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 				<button id="entry.describeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.words.Of(translations.CommonCancel) }</button>
 			</span>
 		</form>
-	} else if shown.asking == "remove" && p.removeRefusal(row) == "" {
+	} else if shown.asking == "remove" && removeRefusal(p, row) == "" {
 		<div id="entry.ask" class="details-say ask">
 			<span id="entry.askQuestion">
 				if row.Status == ledger.Approved {
@@ -180,9 +180,9 @@ templ entryGone(p page, entryID uuid.UUID, shown said) {
 				hx-target="[id='web.details']"
 			>{ p.words.Of(translations.CommonUndo) }</button>
 		</span>
-		<template><tr id={ p.rowID(entryID) } hx-swap-oob="true" hidden></tr></template>
+		<template><tr id={ rowID(p, entryID) } hx-swap-oob="true" hidden></tr></template>
 	} else {
-		<template><tr id={ p.rowID(entryID) } hx-swap-oob="delete"></tr></template>
+		<template><tr id={ rowID(p, entryID) } hx-swap-oob="delete"></tr></template>
 	}
 }
 
@@ -220,7 +220,7 @@ templ rowBeside(p page, row entries.Row) {
 		if p.view.Active != "approvals" {
 			@entryRow(p, row, true)
 		} else if row.Status != ledger.PendingApproval {
-			<tr id={ p.rowID(row.ID) } hx-swap-oob="delete"></tr>
+			<tr id={ rowID(p, row.ID) } hx-swap-oob="delete"></tr>
 		}
 	</template>
 }

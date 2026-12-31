@@ -86,7 +86,7 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = addEntryButton(p, "home.addEntry."+p.project.ID.String(), p.newEntry()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = addEntryButton(p, "home.addEntry."+p.project.ID.String(), newEntry(p)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -94,7 +94,7 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if p.waitsForMe(summary) {
+		if waitsForMe(p, summary) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div id=\"summary.pending\" class=\"pending\"><strong id=\"summary.pendingCount\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

@@ -59,7 +59,7 @@ func (s site) changeEntryTab(r *http.Request, p page) (templ.Component, error) {
 	typed := r.URL.Query()
 	entryID, _ := uuid.Parse(typed.Get("entry"))
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
-	if err != nil || !found || p.changeRefusal(row) != "" {
+	if err != nil || !found || changeRefusal(p, row) != "" {
 		return entryNotChangeable(p), err
 	}
 	if typed.Get("table") == "" {
@@ -217,7 +217,7 @@ type entryButton struct{ address, refusal string }
 
 // newEntry is the home's Add entry and Entries' New entry: Add entry on its first table, or gray, the project finished, or p's caller holding
 // neither RecordEntries, RecordRevenue nor RecordPartnersEquity (redix-api #208 D16, #226 D9).
-func (p page) newEntry() entryButton {
+func newEntry(p page) entryButton {
 	if p.finished() {
 		return entryButton{refusal: p.words.Of(projectFinished)}
 	}
@@ -227,7 +227,7 @@ func (p page) newEntry() entryButton {
 // addEntryOn is a report page's «إضافة قيد», at its top (redix-api #228): Add entry kept to the page's scope, starting on its first table
 // entries.Offered gives c's caller; or gray, the project finished, the permission of the page's side lacking, or every table of the page stopped.
 // The error is the database's.
-func (p page) addEntryOn(c changes.Change, scope entryScope) (entryButton, error) {
+func addEntryOn(p page, c changes.Change, scope entryScope) (entryButton, error) {
 	if p.finished() {
 		return entryButton{refusal: p.words.Of(projectFinished)}, nil
 	}
