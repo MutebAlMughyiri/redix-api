@@ -209,9 +209,8 @@ var tableNeeds = map[string]access.Permission{"add": access.AddTables, "edit": a
 // again beside it (the owner, 7 Dec 2026). An Edit unticking columns whose values some entries hold is asked first, once, with what it takes (G1).
 // Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
 // R5). 404 for an action there is none of.
-func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaperPage(w, r, tableNeeds[r.PathValue("action")])
-	if !ok {
+func (s site) keepTable(w http.ResponseWriter, r *http.Request, p page) {
+	if !shapes(w, r, p, tableNeeds[r.PathValue("action")]) {
 		return
 	}
 	asked, ok := s.tableAskedOf(w, r, p)

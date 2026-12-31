@@ -184,9 +184,8 @@ var columnNeeds = map[string]access.Permission{"add": access.AddColumns, "edit":
 // keepColumn keeps a new column (POST /column/new/add), a column's Edit (…/{id}/edit) or its removal (…/{id}/remove) through the rule the app's route
 // runs, in one change, and closes the popup, Columns beside it and the column's panel, none once removed; refused, the popup says why, as typed. 404
 // for an action there is none of.
-func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaperPage(w, r, columnNeeds[r.PathValue("action")])
-	if !ok {
+func (s site) keepColumn(w http.ResponseWriter, r *http.Request, p page) {
+	if !shapes(w, r, p, columnNeeds[r.PathValue("action")]) {
 		return
 	}
 	shown, column, ok := s.columnAsked(w, r, p)

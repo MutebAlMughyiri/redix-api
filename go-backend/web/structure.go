@@ -191,9 +191,8 @@ var popupForms = []string{"add", "rename", "side", "category", "delete"}
 // keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change, and answers as
 // drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
 // /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
-func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaperPage(w, r, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")])
-	if !ok {
+func (s site) keepStructure(w http.ResponseWriter, r *http.Request, p page) {
+	if !shapes(w, r, p, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")]) {
 		return
 	}
 	shown, err := s.structureOf(r.Context(), p, "")
@@ -255,13 +254,12 @@ func (s site) drawItems(w http.ResponseWriter, r *http.Request, p page, refusal 
 // reorderStructure keeps the order a drag or Alt+Up and Alt+Down left a side's lines in on Items (POST /structure/reorder), or a category's items
 // (POST /structure/category/{id}/reorder), through structure.ReorderLines and structure.ReorderItems (redix-api #174 D1), and draws Items again;
 // refused, it says why above the lines.
-func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
+func (s site) reorderStructure(w http.ResponseWriter, r *http.Request, p page) {
 	needs := access.EditCategories
 	if r.PathValue("id") != "" {
 		needs = access.EditItems
 	}
-	p, ok := s.shaperPage(w, r, needs)
-	if !ok {
+	if !shapes(w, r, p, needs) {
 		return
 	}
 	categoryID, err := uuid.Parse(r.PathValue("id"))
