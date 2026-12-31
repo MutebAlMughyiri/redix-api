@@ -25,10 +25,13 @@ const (
 	Sale
 )
 
-// kinds is what each kind does: the role its own file takes and the sign it moves its account's money by.
-var kinds = [...]struct{ fileRole, sign int64 }{
-	Purchase:          {fileRole: 0, sign: -1},
-	ContractorPayment: {fileRole: 1, sign: -1},
+// kinds is what each kind does: the role its own file takes, the sign it moves its account's money by, and whether it is an expense.
+var kinds = [...]struct {
+	fileRole, sign int64
+	expense        bool
+}{
+	Purchase:          {fileRole: 0, sign: -1, expense: true},
+	ContractorPayment: {fileRole: 1, sign: -1, expense: true},
 	Revenue:           {fileRole: 2, sign: 1},
 	PartnersEquity:    {fileRole: 2, sign: 1},
 	Distribution:      {fileRole: 2, sign: -1},
@@ -49,7 +52,7 @@ func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
 func (k Kind) FileRole() int64 { return kinds[k].fileRole }
 
 // IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, neither revenue nor the partners' (BR-07).
-func (k Kind) IsExpense() bool { return k == Purchase || k == ContractorPayment }
+func (k Kind) IsExpense() bool { return kinds[k].expense }
 
 // Signed is amount as an entry of the kind moves its account: revenue and capital bring money in, an expense and a payout take it out, and an
 // amount below zero the other way (BR-10, redix-api #193 R36).
