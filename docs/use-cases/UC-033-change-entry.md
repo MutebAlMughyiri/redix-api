@@ -41,7 +41,7 @@
 | D1: a removed payment leaves what its contract paid | `contracts.MoneyOf` | `RemoveAnApprovedEntryTest.aRemovedPaymentLeavesWhatItsContractPaid` |
 | D1, redix-api #193 G16: a removed movement leaves its table's total and keeps its table | `entries.ItemReportsOf`, `structure.RemoveTable` | `RemoveAnApprovedEntryTest.aRemovedMovementLeavesItsTablesTotalAndKeepsItsTable` |
 | D1: the histories leave the removed entry's approval | `entries.ApprovalHistoryOf`, `entries.AccountHistoryOf` | `RemoveAnApprovedEntryTest.theHistoriesLeaveTheRemovedEntrysApproval` |
-| D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `AttachASharedFileToARecordedEntryTest._10cADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
+| D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `AttachASharedFileToARecordedEntryTest.aRemovedEntryIsNotListedAndCannotTakeOne` |
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `RemoveAnApprovedEntryTest.aReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
 | D3: nothing is reversed any more | No route | `RemoveAnApprovedEntryTest.nothingIsReversedAnyMore` |
 | D5: an entry reversed before reads as an ordinary approved entry: the release 1 baseline (00074) made its History line an approval, and the action Reverse is gone (findings row 437) | `00074_baseline.sql` | - |
