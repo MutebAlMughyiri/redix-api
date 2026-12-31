@@ -34,7 +34,7 @@ jobs:
       - run: go vet ./...
       - uses: sqlc-dev/setup-sqlc@v5
         with:
-          sqlc-version: '1.31.1'
+          sqlc-version: '1.32.0'
       - name: "The store is what sqlc makes of every query against the schema, so a query changed without its store, or SQL GoLand cannot resolve headless, fails here (redix-api #158 R7)"
         run: make sqlc && git diff --exit-code internal/db/store
       - name: "staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)"
@@ -46,17 +46,27 @@ jobs:
         run: go run ./cmd/guide -out /tmp/guide.html
 
   api-tests:
-    # The API automation, from its main, the only branch, so a Dependabot branch here is tested too, against this push's own build, as its
+    # The API automation, from its branch of this push's name or else its main, so a Dependabot branch here is tested too, against this push's own build, as its
     # own CI runs it (ci/run-against-api.sh): a change that breaks a test fails at its own push (findings row 488).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           path: redix-api
+      # The other repos' branch of this push's name when they have one, otherwise their main, so a change made across the repos is tested
+      # together before it reaches main (the owner, 31 Dec 2026, redix-api's CLAUDE.md, Tests run on CI).
+      - id: branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          for repo in redix-api-automation; do
+            git ls-remote --exit-code --heads "https://github.com/MutebAlMughyiri/$repo" "$BRANCH" > /dev/null && ref=$BRANCH || ref=main
+            echo "$repo=$ref" >> "$GITHUB_OUTPUT"
+          done
       - uses: actions/checkout@v7
         with:
           repository: MutebAlMughyiri/redix-api-automation
-          ref: main
+          ref: ${{ steps.branch.outputs['redix-api-automation'] }}
           path: redix-api-automation
       - uses: actions/setup-go@v7
         with:
@@ -65,7 +75,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
           cache: maven
           cache-dependency-path: redix-api-automation/pom.xml
       - name: Every API case, against this push's server built for coverage (redix-api #141)
@@ -80,17 +90,27 @@ jobs:
           path: ${{ runner.temp }}/cover
 
   web-tests:
-    # The web automation, from its main, against this push's server built for coverage, as its own CI runs it (its ci/run-against-api.sh): a
+    # The web automation, from its branch of this push's name or else its main, against this push's server built for coverage, as its own CI runs it (its ci/run-against-api.sh): a
     # change that breaks a web case fails at its own push, and the web's statements count (redix-api #141).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           path: redix-api
+      # The other repos' branch of this push's name when they have one, otherwise their main, so a change made across the repos is tested
+      # together before it reaches main (the owner, 31 Dec 2026, redix-api's CLAUDE.md, Tests run on CI).
+      - id: branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          for repo in redix-web-automation; do
+            git ls-remote --exit-code --heads "https://github.com/MutebAlMughyiri/$repo" "$BRANCH" > /dev/null && ref=$BRANCH || ref=main
+            echo "$repo=$ref" >> "$GITHUB_OUTPUT"
+          done
       - uses: actions/checkout@v7
         with:
           repository: MutebAlMughyiri/redix-web-automation
-          ref: main
+          ref: ${{ steps.branch.outputs['redix-web-automation'] }}
           path: redix-web-automation
       - uses: actions/setup-go@v7
         with:
@@ -99,7 +119,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
           cache: maven
           cache-dependency-path: redix-web-automation/pom.xml
       - name: Every web case, against this push's server built for coverage

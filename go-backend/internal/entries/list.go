@@ -188,11 +188,8 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 // panel shows (findings row 201, redix-api #166); false for one they do not see, or none. The error is the database's.
 func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (Row, bool, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language}
-	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
-	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
-		return Row{}, false, nil
-	}
-	if err != nil {
+	entry, found, err := entrySeen(ctx, read, projectID, caller, entryID)
+	if !found || err != nil {
 		return Row{}, false, err
 	}
 	known, err := sharedFactsOf(c)
@@ -204,6 +201,21 @@ func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller
 		return Row{}, false, err
 	}
 	return rows[0], true, nil
+}
+
+// entrySeen is the entry entryID of projectID when caller sees it as the lists show it (BR-31, BR-42): false for one removed, one of a table they do
+// not see, another person's draft, or none. What RowOf builds a row of and the read route answers, without the balances a row shows (redix-api
+// #232, step 10a). The error is the database's.
+func entrySeen(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (store.Entry, bool, error) {
+	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
+	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
+		return entry, false, nil
+	}
+	if err != nil {
+		return entry, false, err
+	}
+	table, err := read.TableOfEntry(ctx, entry.ID)
+	return entry, err == nil && caller.SeesEntry(projectID, table, entry.CreatedByUserID, entry.Status == ledger.Draft), err
 }
 
 // Count is how many entries a search keeps of those a person sees, and how many they see: «عدد القيود: 12 من 48» (findings row 337).
@@ -251,12 +263,36 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 		return nil, err
 	}
 	var views []Pending
-	for _, entry := range waiting {
-		if known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
-			views = append(views, known.pending(entry))
-		}
+	for _, entry := range known.pendingSeen(caller.Access, c.ProjectID, waiting) {
+		views = append(views, known.pending(entry))
 	}
 	return views, nil
+}
+
+// PendingCountOf is how many entries wait for a decision in projectID that caller sees, as PendingCounted counts them (redix-api #235 D7,
+// AC-18.1): the app's count, read with only each entry's kind and table, not the names and balances PendingOf shows beside each (redix-api
+// #232, step 10a). The error is the database's.
+func PendingCountOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) (map[string]int, error) {
+	waiting, err := read.PendingEntriesOf(ctx, store.PendingEntriesOfParams{ProjectID: projectID, PendingApproval: ledger.PendingApproval})
+	if err != nil {
+		return nil, err
+	}
+	places, err := read.EntryTablesOf(ctx, entriesNamed(waiting))
+	known := facts{places: map[uuid.UUID]store.EntryTable{}}
+	for _, place := range places {
+		known.places[place.EntryID] = place
+	}
+	var kinds []Pending
+	for _, entry := range known.pendingSeen(caller.Access, projectID, waiting) {
+		kinds = append(kinds, Pending{Kind: entry.Kind})
+	}
+	return PendingCounted(kinds), err
+}
+
+// pendingSeen is those of waiting, what waits for a decision in projectID, whose table held sees, in their order (AC-18.1, BR-31): the one
+// choice PendingOf shows and PendingCountOf counts.
+func (f facts) pendingSeen(held access.Access, projectID uuid.UUID, waiting []store.Entry) []store.Entry {
+	return slices.DeleteFunc(slices.Clone(waiting), func(entry store.Entry) bool { return !f.tableSeen(held, projectID, entry.ID) })
 }
 
 // pendingFilters are the kinds Approvals' filter keeps, by the names the app's and the web's filters give them (redix-api #183).

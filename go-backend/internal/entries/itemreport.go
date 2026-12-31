@@ -293,13 +293,13 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 // Of is the report of itemID from what r read, what was approved since the latest periodic report marked new (BR-26), each table it shows holding a
 // row, a value or a partner's capital: changes.NotFound for an item the project does not hold.
 func (r ItemReports) Of(itemID uuid.UUID) (ItemReport, error) {
-	return r.holding(itemID, func(table TableReport) bool {
+	return r.holding(itemID, func(structure.Table) bool { return true }, func(table TableReport) bool {
 		return len(table.Rows) > 0 || table.Value > 0 || table.Partner.Capital != 0
 	})
 }
 
-// holding is the report of itemID holding the tables shows keeps, of those r.c.Access sees.
-func (r ItemReports) holding(itemID uuid.UUID, shows func(TableReport) bool) (ItemReport, error) {
+// holding is the report of itemID over the tables counts keeps, its total theirs, holding those of them r.c.Access sees and shows keeps.
+func (r ItemReports) holding(itemID uuid.UUID, counts func(structure.Table) bool, shows func(TableReport) bool) (ItemReport, error) {
 	line, item, found := structure.LineOfItem(r.lines, itemID)
 	if !found {
 		return ItemReport{}, changes.NotFound
@@ -309,6 +309,9 @@ func (r ItemReports) holding(itemID uuid.UUID, shows func(TableReport) bool) (It
 		CategoryHoldsOthers: !line.StandsAlone && len(line.Items) > 1, ShowsTablePercentages: builtIn == structure.Capital, Side: structure.Side(item.Side),
 		BuiltIn: builtIn}
 	for _, table := range item.Tables {
+		if !counts(table) {
+			continue
+		}
 		one, err := r.tableOf(table)
 		if err != nil {
 			return ItemReport{}, err
@@ -362,9 +365,9 @@ func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
 	return reports.Of(itemID)
 }
 
-// ContractReportOf is the report of the contract contractID, for its screen and its files: its item's report holding that contract's table alone, a
-// contract with no value and no payment yet included (findings row 568); NotFound for a contract of another project, or one c.Access does not see
-// (#106 R9).
+// ContractReportOf is the report of the contract contractID, for its screen and its files: its item's report holding that contract's table alone,
+// its total that table's own (the owner, 31 Dec 2026, redix-api #232 step 10a), a contract with no value and no payment yet included (findings
+// row 568); NotFound for a contract of another project, or one c.Access does not see (#106 R9).
 func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error) {
 	contract, err := changes.Found(c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: contractID, ProjectID: c.ProjectID}))
 	if err == nil && !c.Access.Sees(c.ProjectID, contractID) {
@@ -377,7 +380,7 @@ func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error
 	if err != nil {
 		return ItemReport{}, err
 	}
-	return reports.holding(contract.ItemTable.ItemID, func(table TableReport) bool { return table.ID == contractID })
+	return reports.holding(contract.ItemTable.ItemID, func(table structure.Table) bool { return table.ID == contractID }, func(TableReport) bool { return true })
 }
 
 // EntryIDs is the entries the report's tables show.
