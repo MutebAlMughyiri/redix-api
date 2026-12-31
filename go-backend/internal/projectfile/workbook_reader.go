@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -98,7 +99,7 @@ func (r *workbookReader) list(at layout, required bool) []map[string]string {
 }
 
 // yes says whether written is «نعم»; empty is no.
-func (r *workbookReader) yes(written string) bool { return written == r.says["toggle.on"] }
+func (r *workbookReader) yes(written string) bool { return written == r.says[translations.ToggleOn] }
 
 // valueOf is the value of values whose word is written, the first for an empty cell; a word none of them has is not laid out as a project workbook,
 // as a JSON file naming no such value is not a project file.

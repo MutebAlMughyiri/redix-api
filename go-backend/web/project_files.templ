@@ -8,22 +8,23 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // loadFileView is Import a file, as the app's question asks it (UC-071, redix-api #193 R13): what importing does, and the project file to choose, gray
 // with its reason in a finished project; choosing one asks the API what importing it would add, which the answer below shows.
 templ loadFileView(p page, answer loaded) {
 	<div class="view-head">
-		<h2 id="loadFile.title">{ p.words.Of("projects.importFile") }</h2>
+		<h2 id="loadFile.title">{ p.words.Of(translations.ProjectsImportFile) }</h2>
 	</div>
 	<form id="loadFile.form" class="page-form" hx-post="/load-file/preview" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']" hx-trigger="change">
-		<p id="loadFile.what" class="hint">{ p.words.Of("projects.loadFileWhat") }</p>
+		<p id="loadFile.what" class="hint">{ p.words.Of(translations.ProjectsLoadFileWhat) }</p>
 		<div class="field">
-			<label id="loadFile.file.label" for="loadFile.file">{ p.words.Of("documents.file") }</label>
+			<label id="loadFile.file.label" for="loadFile.file">{ p.words.Of(translations.DocumentsFile) }</label>
 			<input id="loadFile.file" name="file" type="file" accept=".json,.xlsx" { gray(p.refusal(access.ImportProjectFile))... }/>
 		</div>
 		if p.finished() {
-			<p id="loadFile.gray" class="hint">{ p.words.Of("projects.loadFile.projectFinished") }</p>
+			<p id="loadFile.gray" class="hint">{ p.words.Of(translations.ProjectsLoadFileProjectFinished) }</p>
 		}
 		<div id="loadFile.answer">
 			@loadFileAnswer(p, answer)
@@ -37,7 +38,7 @@ templ loadFileAnswer(p page, answer loaded) {
 	if answer.notice != "" && answer.asks {
 		<p id="loadFile.question" class="section-title">{ answer.notice }</p>
 		<span id="loadFile.actions" class="head-actions">
-			<button id="loadFile.confirm" class="primary small" type="button" hx-post="/load-file/import" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']">{ p.words.Of("projects.importFile") }</button>
+			<button id="loadFile.confirm" class="primary small" type="button" hx-post="/load-file/import" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']">{ p.words.Of(translations.ProjectsImportFile) }</button>
 		</span>
 	} else if answer.notice != "" {
 		<p id="loadFile.done" class="notice" role="status">{ answer.notice }</p>
@@ -65,15 +66,15 @@ templ loadFileAnswer(p page, answer loaded) {
 // retrieving it would do, which the answer below shows; and, once retrieved, what it brought.
 templ retrieveView(p page, answer retrieved) {
 	<div class="view-head">
-		<h2 id="retrieve.title">{ p.words.Of("projects.retrieve") }</h2>
+		<h2 id="retrieve.title">{ p.words.Of(translations.ProjectsRetrieve) }</h2>
 	</div>
 	<form id="retrieve.form" class="page-form" hx-post="/retrieve/preview" hx-encoding="multipart/form-data" hx-target="[id='retrieve.answer']" hx-trigger="change">
 		<div class="field">
-			<label id="retrieve.file.label" for="retrieve.file">{ p.words.Of("documents.file") }</label>
+			<label id="retrieve.file.label" for="retrieve.file">{ p.words.Of(translations.DocumentsFile) }</label>
 			<input id="retrieve.file" name="file" type="file" accept=".json" { gray(p.wholeRefusal(access.RetrieveProject))... }/>
 		</div>
 		if p.finished() {
-			<p id="retrieve.gray" class="hint">{ p.words.Of("projects.retrieve.projectFinished") }</p>
+			<p id="retrieve.gray" class="hint">{ p.words.Of(translations.ProjectsRetrieveProjectFinished) }</p>
 		}
 		<div id="retrieve.answer">
 			@retrieveAnswer(p, answer)
@@ -91,16 +92,16 @@ templ retrieveAnswer(p page, answer retrieved) {
 		case answer.refusal != "":
 			<p id="retrieve.refusal" class="refusal" role="alert">{ p.words.Of(answer.refusal, answer.over) }</p>
 		case answer.preview.Now != nil:
-			<p id="retrieve.question" class="section-title">{ p.words.Of("projects.retrieveConfirm", p.project.Name, answer.when) }</p>
-			<p id="retrieve.takenBy" class="hint">{ p.words.Of("projects.retrieveTakenBy", answer.preview.ArchivedBy) }</p>
+			<p id="retrieve.question" class="section-title">{ p.words.Of(translations.ProjectsRetrieveConfirm, p.project.Name, answer.when) }</p>
+			<p id="retrieve.takenBy" class="hint">{ p.words.Of(translations.ProjectsRetrieveTakenBy, answer.preview.ArchivedBy) }</p>
 			<ul id="retrieve.parts" class="plain-list">
 				for _, part := range archive.Parts {
 					<li id={ "retrieve.part." + part }>{ partLine(p, answer.preview, part) }</li>
 				}
 			</ul>
-			<p id="retrieve.what" class="hint">{ p.words.Of("projects.retrieveWhat") }</p>
+			<p id="retrieve.what" class="hint">{ p.words.Of(translations.ProjectsRetrieveWhat) }</p>
 			<span id="retrieve.actions" class="head-actions">
-				<button id="retrieve.confirm" class="primary small" type="button" hx-post="/retrieve/archive" hx-encoding="multipart/form-data" hx-target="[id='web.content']">{ p.words.Of("projects.retrieve") }</button>
+				<button id="retrieve.confirm" class="primary small" type="button" hx-post="/retrieve/archive" hx-encoding="multipart/form-data" hx-target="[id='web.content']">{ p.words.Of(translations.ProjectsRetrieve) }</button>
 			</span>
 	}
 }

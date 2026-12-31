@@ -20,6 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // A table's popup (UC-012, UC-020, redix-api #196 R3, R5, R7, R8, G1, G11): New table on an item, and the same popup to edit one, asking its item
@@ -192,10 +193,10 @@ func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped
 		switch {
 		case column.Holds.IsMinus() && use.Counting > 0:
 			if taker >= 0 {
-				warnings = append(warnings, p.words.Of("tables.handOverWarning", column.Name, strconv.Itoa(use.Counting), asked.columns[taker].Name))
+				warnings = append(warnings, p.words.Of(translations.TablesHandOverWarning, column.Name, strconv.Itoa(use.Counting), asked.columns[taker].Name))
 			}
 		case column.Holds.IsValue() && use.Entries > 0:
-			warnings = append(warnings, p.words.Of("tables.untickWarning", column.Name, strconv.Itoa(use.Entries)))
+			warnings = append(warnings, p.words.Of(translations.TablesUntickWarning, column.Name, strconv.Itoa(use.Entries)))
 		}
 	}
 	return warnings, nil
@@ -295,9 +296,9 @@ func tableLine(p page, table entries.ItemTableView) string {
 	agreed := ""
 	switch {
 	case table.Contract.HasNoValue:
-		agreed = p.words.Of("contracts.noValue")
+		agreed = p.words.Of(translations.ContractsNoValue)
 	case table.Kind == structure.ContractTable:
-		agreed = parts(p.words.Of("tables.isContract"), p.words.Of("contracts.remaining")+" "+contractRemaining(table.Contract))
+		agreed = parts(p.words.Of(translations.TablesIsContract), p.words.Of(translations.ContractsRemaining)+" "+contractRemaining(table.Contract))
 	}
-	return parts(agreed, p.words.Of("reports.entriesCount", strconv.FormatInt(table.Count, 10)))
+	return parts(agreed, p.words.Of(translations.ReportsEntriesCount, strconv.FormatInt(table.Count, 10)))
 }

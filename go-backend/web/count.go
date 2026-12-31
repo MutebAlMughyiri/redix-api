@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Update the actual balances: each account's counted balance against what it should hold (UC-040, redix-api #148).
@@ -107,7 +108,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request, p page) {
 		}
 		typed, isNumber := typedIn(text)
 		if !isNumber {
-			shown.refusal = "reconciliations.invalidAmount"
+			shown.refusal = translations.ReconciliationsInvalidAmount
 			draw(w, r, http.StatusOK, countPage(p, shown))
 			return
 		}

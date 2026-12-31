@@ -281,8 +281,8 @@ func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, erro
 		return ItemReports{}, err
 	}
 	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
-	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says["contractorPayments.inside"], says["contractorPayments.outside"]},
-		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says["toggle.on"]}
+	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[translations.ContractorPaymentsInside], says[translations.ContractorPaymentsOutside]},
+		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[translations.ToggleOn]}
 	for _, row := range names {
 		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // historyRow is one line of a history as the web shows it, as the app's HistoryLine says it: what was done, who did it and when, and its kind,
@@ -72,8 +73,8 @@ func (h history) more() nextMark {
 // personFilter is a history's person filter as the approved design draws it (redix-api #183): everyone, then each member, the one query holds
 // chosen.
 func (h history) personFilter(p page) filter {
-	people := filter{id: h.name + ".personChoice", label: "history.person", choices: []filterChoice{{id: h.name + ".personChoice.option.none", name: "by",
-		word: p.words.Of("history.all"), chosen: h.query.Get("by") == ""}}}
+	people := filter{id: h.name + ".personChoice", label: translations.HistoryPerson, choices: []filterChoice{{id: h.name + ".personChoice.option.none", name: "by",
+		word: p.words.Of(translations.HistoryAll), chosen: h.query.Get("by") == ""}}}
 	for _, member := range h.members {
 		people.choices = append(people.choices, filterChoice{id: h.name + ".person." + member.ID.String(), name: "by", value: member.ID.String(), word: member.DisplayName,
 			chosen: member.ID.String() == h.query.Get("by")})
@@ -84,7 +85,7 @@ func (h history) personFilter(p page) filter {
 // kindFilter is a history's kind filter as the approved design draws it (redix-api #183): every kind, then each of kinds, the one query holds
 // chosen.
 func (h history) kindFilter(p page, kinds []string) filter {
-	areas := filter{id: h.name + ".kindChoice", label: "history.kind", choices: []filterChoice{{id: h.name + ".all", name: "area", word: p.words.Of("history.all"),
+	areas := filter{id: h.name + ".kindChoice", label: translations.HistoryKind, choices: []filterChoice{{id: h.name + ".all", name: "area", word: p.words.Of(translations.HistoryAll),
 		chosen: h.query.Get("area") == ""}}}
 	for _, kind := range kinds {
 		areas.choices = append(areas.choices, filterChoice{id: h.name + ".kind." + kind, name: "area", value: kind, word: p.words.Of("history.area." + kind),
@@ -96,7 +97,7 @@ func (h history) kindFilter(p page, kinds []string) filter {
 // when is who did a line and when, in the project's time, as the app's line says it: an approval says who approved it.
 func (h history) when(p page, by string, approved bool, at moment.Moment) string {
 	if approved {
-		by = p.words.Of("history.approvedBy", by)
+		by = p.words.Of(translations.HistoryApprovedBy, by)
 	}
 	return parts(by, momentText(at, h.location))
 }
@@ -130,9 +131,9 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 		return history{}, err
 	}
 	for _, line := range lines {
-		key := "history.entryApproved"
+		key := translations.HistoryEntryApproved
 		if !line.IsApproved() {
-			key = "history.entryRejected"
+			key = translations.HistoryEntryRejected
 		}
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: p.words.Of(key, parts(line.Table, line.Party, statement.Money(line.Amount)), line.Reason),
 			who: shown.when(p, line.By, line.IsApproved(), line.At)})
@@ -165,10 +166,10 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 	money := statement.Money(line.Amount)
 	switch line.Kind.Name() {
 	case "accountChanged":
-		return []string{line.Account, p.words.Of("history.nameWas", line.NameWas)}
+		return []string{line.Account, p.words.Of(translations.HistoryNameWas, line.NameWas)}
 	case "custodianChanged":
 		if line.Custodian == "" {
-			return []string{line.Account, p.words.Of("accounts.noCustodian")}
+			return []string{line.Account, p.words.Of(translations.AccountsNoCustodian)}
 		}
 		return []string{line.Account, line.Custodian}
 	case "transfer":
@@ -218,10 +219,10 @@ func projectLineText(p page, line entries.ProjectLine, location *time.Location) 
 		about = momentText(moment.Moment{Time: at}, location)
 	}
 	if line.NameWas != "" {
-		nameWas = p.words.Of("history.nameWas", line.NameWas)
+		nameWas = p.words.Of(translations.HistoryNameWas, line.NameWas)
 	}
 	if line.From != "" {
-		fromTo = p.words.Of("history.fromTo", line.From, line.To)
+		fromTo = p.words.Of(translations.HistoryFromTo, line.From, line.To)
 	}
 	if line.Amount != 0 {
 		amount = statement.Money(line.Amount)

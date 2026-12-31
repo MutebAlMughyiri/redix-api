@@ -14,6 +14,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -30,24 +31,24 @@ const Riyadh = "Asia/Riyadh"
 
 // All are the zones offered, Saudi Arabia first.
 var All = []Zone{
-	{"Asia/Riyadh", "timeZone.riyadh"},
-	{"Asia/Dubai", "timeZone.dubai"},
-	{"Asia/Kuwait", "timeZone.kuwait"},
-	{"Asia/Bahrain", "timeZone.bahrain"},
-	{"Asia/Qatar", "timeZone.doha"},
-	{"Asia/Muscat", "timeZone.muscat"},
-	{"Africa/Cairo", "timeZone.cairo"},
-	{"Asia/Amman", "timeZone.amman"},
-	{"Europe/Istanbul", "timeZone.istanbul"},
-	{"Europe/London", "timeZone.london"},
-	{"Europe/Paris", "timeZone.paris"},
-	{"Asia/Kolkata", "timeZone.newDelhi"},
-	{"Asia/Karachi", "timeZone.karachi"},
-	{"Asia/Dhaka", "timeZone.dhaka"},
-	{"Asia/Manila", "timeZone.manila"},
-	{"Asia/Shanghai", "timeZone.beijing"},
-	{"America/New_York", "timeZone.newYork"},
-	{"America/Los_Angeles", "timeZone.losAngeles"},
+	{"Asia/Riyadh", translations.TimeZoneRiyadh},
+	{"Asia/Dubai", translations.TimeZoneDubai},
+	{"Asia/Kuwait", translations.TimeZoneKuwait},
+	{"Asia/Bahrain", translations.TimeZoneBahrain},
+	{"Asia/Qatar", translations.TimeZoneDoha},
+	{"Asia/Muscat", translations.TimeZoneMuscat},
+	{"Africa/Cairo", translations.TimeZoneCairo},
+	{"Asia/Amman", translations.TimeZoneAmman},
+	{"Europe/Istanbul", translations.TimeZoneIstanbul},
+	{"Europe/London", translations.TimeZoneLondon},
+	{"Europe/Paris", translations.TimeZoneParis},
+	{"Asia/Kolkata", translations.TimeZoneNewDelhi},
+	{"Asia/Karachi", translations.TimeZoneKarachi},
+	{"Asia/Dhaka", translations.TimeZoneDhaka},
+	{"Asia/Manila", translations.TimeZoneManila},
+	{"Asia/Shanghai", translations.TimeZoneBeijing},
+	{"America/New_York", translations.TimeZoneNewYork},
+	{"America/Los_Angeles", translations.TimeZoneLosAngeles},
 }
 
 // locations holds every zone on the list, loaded once from the database built in (redix-api #160 B12).

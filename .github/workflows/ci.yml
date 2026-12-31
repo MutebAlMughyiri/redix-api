@@ -42,6 +42,8 @@ jobs:
       - run: make build
       - name: "The API document is what its generator reads from the code today, so no route loses its answer unseen (redix-api #76 row 514)"
         run: go generate ./internal/apidoc && git diff --exit-code internal/apidoc/openapi.json
+      - name: "The word keys' constants are the keys the migrations hold, so a word added, renamed or removed without them fails here (redix-api #76 row 763)"
+        run: go generate ./internal/translations && git diff --exit-code internal/translations/keys.go
       - name: "The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)"
         run: go run ./cmd/guide -out /tmp/guide.html
 

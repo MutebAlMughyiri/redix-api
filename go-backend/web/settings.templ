@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // settingsMenu is Settings as My account opens it, a list beside its menu on hover or focus, where the app has a screen (the owner, 23 Nov
@@ -18,50 +19,50 @@ import (
 templ settingsMenu(p page) {
 	<div id="web.settings" class="sub">
 		<button id="web.sharedSettings" class="choice sub-head" type="button" aria-haspopup="menu">
-			{ p.words.Of("sharedSettings.title") }
+			{ p.words.Of(translations.SharedSettingsTitle) }
 			<span id="web.sharedSettings.arrow" class="arrow" aria-hidden="true">{ arrow }</span>
 		</button>
 		<div id="web.settingsMenu" class="submenu">
 			<div id="web.setting.language" class="sub-row">
-				<span id="myAccount.language" class="label">{ p.words.Of("myAccount.language") }</span>
+				<span id="myAccount.language" class="label">{ p.words.Of(translations.MyAccountLanguage) }</span>
 				@languageChoice(p)
 			</div>
 			<div id="sharedSettings.appearance" class="sub-row">
-				<span id="sharedSettings.appearance.title" class="label">{ p.words.Of("sharedSettings.appearance") }</span>
-				<nav id="sharedSettings.themeChoice" class="segmented" aria-label={ p.words.Of("sharedSettings.appearance") }>
+				<span id="sharedSettings.appearance.title" class="label">{ p.words.Of(translations.SharedSettingsAppearance) }</span>
+				<nav id="sharedSettings.themeChoice" class="segmented" aria-label={ p.words.Of(translations.SharedSettingsAppearance) }>
 					for _, choice := range themes {
 						<a id={ "sharedSettings.theme." + choice } href={ templ.SafeURL("/theme/" + choice) } aria-current={ strconv.FormatBool(choice == p.theme || (choice == "system" && p.theme == "")) }>{ p.words.Of(themeWord(choice)) }</a>
 					}
 				</nav>
 			</div>
 			<button id="sharedSettings.changeDetails" class="choice sub-choice" type="button" hx-get="/details/my-details" hx-target="[id='web.details']">
-				{ p.words.Of("settings.myDetails") }
+				{ p.words.Of(translations.SettingsMyDetails) }
 				@myDetailsLine(p, false)
 			</button>
 			<button id="sharedSettings.changeEmail" class="choice sub-choice" type="button" hx-get="/details/my-email" hx-target="[id='web.details']">
-				{ p.words.Of("settings.myEmail") }
+				{ p.words.Of(translations.SettingsMyEmail) }
 				@myEmailLine(p, false)
 			</button>
 			<button id="sharedSettings.numberOfRows" class="choice sub-choice" type="button" hx-get="/details/number-of-rows" hx-target="[id='web.details']">
-				{ p.words.Of("sharedSettings.numberOfRows") }
+				{ p.words.Of(translations.SharedSettingsNumberOfRows) }
 				@numberOfRowsLine(p, false)
 			</button>
 			<button id="sharedSettings.vatRate" class="choice sub-choice" type="button" hx-get="/details/vat-rate" hx-target="[id='web.details']">
-				{ p.words.Of("sharedSettings.vatRate") }
+				{ p.words.Of(translations.SharedSettingsVatRate) }
 				@vatRateLine(p, false)
 			</button>
 			<button id="sharedSettings.emails" class="choice sub-choice" type="button" hx-get="/details/emails" hx-target="[id='web.details']">
-				{ p.words.Of("emails.title") }
+				{ p.words.Of(translations.EmailsTitle) }
 				@emailsLine(p, p.emails, false)
 			</button>
-			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']">{ p.words.Of("registered.title") }</button>
+			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']">{ p.words.Of(translations.RegisteredTitle) }</button>
 			if reason := p.lacking(access.SeeMonitoring); reason == "" {
-				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.words.Of("sharedSettings.monitoring") }</a>
+				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.words.Of(translations.SharedSettingsMonitoring) }</a>
 			} else {
-				<span id="sharedSettings.monitoring" class="parked" aria-disabled="true" title={ reason }>{ p.words.Of("sharedSettings.monitoring") }</span>
+				<span id="sharedSettings.monitoring" class="parked" aria-disabled="true" title={ reason }>{ p.words.Of(translations.SharedSettingsMonitoring) }</span>
 			}
-			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.words.Of("legal.privacy") }</a>
-			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.words.Of("legal.terms") }</a>
+			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.words.Of(translations.LegalPrivacy) }</a>
+			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.words.Of(translations.LegalTerms) }</a>
 		</div>
 	</div>
 }
@@ -92,16 +93,16 @@ templ meKept(p page) {
 // numberOfRowsForm is Number of rows in the details panel, as the app's field asks it: a whole number above 0, the browser saying so before it
 // is sent and the API again, and 50 kept for any larger (the owner, 30 Dec 2026, redix-api #235 R9 to R11).
 templ numberOfRowsForm(p page, typed, refusal string) {
-	@panelHead(p, "numberOfRows", p.words.Of("sharedSettings.numberOfRows"))
+	@panelHead(p, "numberOfRows", p.words.Of(translations.SharedSettingsNumberOfRows))
 	<form id="numberOfRows.form" class="details-form" hx-post="/number-of-rows" hx-target="[id='web.details']">
 		<div class="field">
-			<label id="numberOfRows.field.label" for="numberOfRows.field">{ p.words.Of("sharedSettings.numberOfRows") }</label>
+			<label id="numberOfRows.field.label" for="numberOfRows.field">{ p.words.Of(translations.SharedSettingsNumberOfRows) }</label>
 			<input id="numberOfRows.field" name="numberOfRows" type="number" inputmode="numeric" min="1" step="1" required value={ typed } autofocus/>
-			<small id="numberOfRows.hint" class="hint">{ p.words.Of("sharedSettings.numberOfRowsHint") }</small>
+			<small id="numberOfRows.hint" class="hint">{ p.words.Of(translations.SharedSettingsNumberOfRowsHint) }</small>
 		</div>
 		@refusalLine(p, "numberOfRows.refusal", refusal)
 		<span id="numberOfRows.formActions" class="details-actions">
-			<button id="numberOfRows.save" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
+			<button id="numberOfRows.save" class="primary small" type="submit">{ p.words.Of(translations.UsersSave) }</button>
 		</span>
 	</form>
 }

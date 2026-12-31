@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // A periodic report as issued: its summary lines and sections (UC-054, redix-api #171, #148).
@@ -41,48 +42,48 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	strong := func(id, label string, amount fixed.Number) reportLine {
 		return reportLine{id: id, label: label, figure: money(amount), strong: true}
 	}
-	accounts := reportSection{name: "accounts", title: p.words.Of("accounts.title")}
+	accounts := reportSection{name: "accounts", title: p.words.Of(translations.AccountsTitle)}
 	for at, account := range report.Accounts {
 		accounts.lines = append(accounts.lines, line("accounts", strconv.Itoa(at), account.Name, account.Balance))
 	}
-	accounts.lines = append(accounts.lines, strong("periodicReport.line.accounts.total", p.words.Of("reports.accountsTotal"), report.AccountsTotal))
-	revenue := reportSection{name: "revenue", title: p.words.Of("summary.revenue")}
+	accounts.lines = append(accounts.lines, strong("periodicReport.line.accounts.total", p.words.Of(translations.ReportsAccountsTotal), report.AccountsTotal))
+	revenue := reportSection{name: "revenue", title: p.words.Of(translations.SummaryRevenue)}
 	for at, category := range report.RevenueCategories {
 		revenue.lines = append(revenue.lines, line("revenue", strconv.Itoa(at), category.Name, category.Total))
 	}
-	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue),
-		line("revenue", "netCost", p.words.Of("summary.netCost"), report.NetCost), line("revenue", "sales", p.words.Of("items.sales"), report.Sales),
-		line("revenue", "netProfit", p.words.Of("summary.netProfit"), report.NetProfit),
-		reportLine{id: "periodicReport.line.revenue.profitPercent", label: p.words.Of("summary.profitPercent"), figure: statement.SharePercent(report.ProfitPercent)})
+	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of(translations.SummaryRevenue), report.Revenue),
+		line("revenue", "netCost", p.words.Of(translations.SummaryNetCost), report.NetCost), line("revenue", "sales", p.words.Of(translations.ItemsSales), report.Sales),
+		line("revenue", "netProfit", p.words.Of(translations.SummaryNetProfit), report.NetProfit),
+		reportLine{id: "periodicReport.line.revenue.profitPercent", label: p.words.Of(translations.SummaryProfitPercent), figure: statement.SharePercent(report.ProfitPercent)})
 	if report.HoldsPartners() {
-		revenue.lines = append(revenue.lines, line("partners", "capital", p.words.Of("items.capital"), report.Capital),
-			line("partners", "distributions", p.words.Of("items.distributions"), report.Distributions))
+		revenue.lines = append(revenue.lines, line("partners", "capital", p.words.Of(translations.ItemsCapital), report.Capital),
+			line("partners", "distributions", p.words.Of(translations.ItemsDistributions), report.Distributions))
 	}
-	sections := []reportSection{accounts, {name: "expenses", title: p.words.Of("summary.expenses"), lines: []reportLine{
-		line("expenses", "previous", p.words.Of("reports.previous"), report.PreviousExpenses),
-		line("expenses", "current", p.words.Of("reports.current"), report.Expenses),
-		strong("periodicReport.difference", p.words.Of("reports.difference"), report.ExpensesDifference),
+	sections := []reportSection{accounts, {name: "expenses", title: p.words.Of(translations.SummaryExpenses), lines: []reportLine{
+		line("expenses", "previous", p.words.Of(translations.ReportsPrevious), report.PreviousExpenses),
+		line("expenses", "current", p.words.Of(translations.ReportsCurrent), report.Expenses),
+		strong("periodicReport.difference", p.words.Of(translations.ReportsDifference), report.ExpensesDifference),
 	}}, revenue}
-	categories := reportSection{name: "categories", title: p.words.Of("summary.byCategory")}
+	categories := reportSection{name: "categories", title: p.words.Of(translations.SummaryByCategory)}
 	for at, category := range report.Categories {
 		categories.lines = append(categories.lines, line("categories", strconv.Itoa(at), category.Name, category.Total))
 	}
-	categories.lines = append(categories.lines, strong("periodicReport.line.categories.total", p.words.Of("summary.expenses"), report.Expenses))
-	surplus := reportSection{name: "surplus", title: p.words.Of("reports.surplus"), lines: []reportLine{
-		strong("periodicReport.surplus", p.words.Of("reports.surplus"), report.Surplus),
+	categories.lines = append(categories.lines, strong("periodicReport.line.categories.total", p.words.Of(translations.SummaryExpenses), report.Expenses))
+	surplus := reportSection{name: "surplus", title: p.words.Of(translations.ReportsSurplus), lines: []reportLine{
+		strong("periodicReport.surplus", p.words.Of(translations.ReportsSurplus), report.Surplus),
 		line("surplus", "reconciliation", reconciledLabel(p, report), report.ReconciliationDifference),
 	}}
 	if report.PendingCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingExpenses",
-			counted(p.words.Of("reports.pendingExpenses"), report.PendingCount), report.PendingAmount))
+			counted(p.words.Of(translations.ReportsPendingExpenses), report.PendingCount), report.PendingAmount))
 	}
 	if report.PendingRevenueCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingRevenue",
-			counted(p.words.Of("reports.pendingRevenue"), report.PendingRevenueCount), report.PendingRevenueAmount))
+			counted(p.words.Of(translations.ReportsPendingRevenue), report.PendingRevenueCount), report.PendingRevenueAmount))
 	}
 	if report.PendingPartnersCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingPartners",
-			counted(p.words.Of("reports.pendingPartnersEquity"), report.PendingPartnersCount), report.PendingPartnersAmount))
+			counted(p.words.Of(translations.ReportsPendingPartnersEquity), report.PendingPartnersCount), report.PendingPartnersAmount))
 	}
 	return append(sections, categories, surplus)
 }
@@ -90,7 +91,7 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 // reconciledLabel is «فرق المطابقة» with the day the check found it, as the PDF says it (redix-api #227 D3); a report with no check, or issued
 // before, has no day.
 func reconciledLabel(p page, report reports.Snapshot) string {
-	label := p.words.Of("reconciliations.difference")
+	label := p.words.Of(translations.ReconciliationsDifference)
 	if report.ReconciledAt.IsZero() {
 		return label
 	}

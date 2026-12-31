@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // homeTab is the home of p's project (UC-049, redix-api #165): its summary and the custody p's caller holds; open draws the project list while
@@ -60,7 +61,7 @@ func (p page) addEntryOn(c changes.Change, scope entryScope) (entryButton, error
 		return entryButton{address: "/tab/addEntry?" + scope.values().Encode()}, err
 	}
 	side, _ := structure.SideNamed(scope.side)
-	return entryButton{refusal: cmp.Or(p.lacking(entries.RecordedOn(side)), p.words.Of("categories.disabled"))}, err
+	return entryButton{refusal: cmp.Or(p.lacking(entries.RecordedOn(side)), p.words.Of(translations.CategoriesDisabled))}, err
 }
 
 // waitsForMe says whether the summary shows what waits for p's caller's approval: something waits, and they may approve it, as the app's

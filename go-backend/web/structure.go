@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // structureShown is the project's lines as Items shows them (UC-012, redix-api #196 R1, R4, G12): every line - a main category with its items, or
@@ -73,7 +74,7 @@ func (s structureShown) itemMoves(p page, item structure.ItemView, standsAlone b
 // G2), as the rule refuses it, then the permission, as p.refusal says it.
 func itemRefusal(p page, item structure.ItemView, needs access.Permission) string {
 	if item.BuiltIn != structure.NotBuiltIn {
-		return p.words.Of("categories.builtInItem")
+		return p.words.Of(translations.CategoriesBuiltInItem)
 	}
 	return p.refusal(needs)
 }
@@ -84,7 +85,7 @@ func itemDeletionRefusal(p page, item structure.ItemView) string {
 	if refusal := itemRefusal(p, item, access.DeleteItems); refusal != "" || len(item.Tables) == 0 {
 		return refusal
 	}
-	return p.words.Of("categories.itemHasTables")
+	return p.words.Of(translations.CategoriesItemHasTables)
 }
 
 // categoryOf is the main category with categoryID.
@@ -113,12 +114,12 @@ func (s structureShown) categoriesFor(side structure.Side) []structure.LineView 
 
 // itemLine is what an item's row says under its name: that it stands alone when it does, then how many tables it has, or that it is disabled.
 func itemLine(p page, item structure.ItemView, standsAlone bool) string {
-	alone, tables := "", p.words.Of("reports.tablesCount", strconv.Itoa(len(item.Tables)))
+	alone, tables := "", p.words.Of(translations.ReportsTablesCount, strconv.Itoa(len(item.Tables)))
 	if standsAlone {
-		alone = p.words.Of("categories.standsAlone")
+		alone = p.words.Of(translations.CategoriesStandsAlone)
 	}
 	if !item.IsActive {
-		tables = p.words.Of("categories.disabled")
+		tables = p.words.Of(translations.CategoriesDisabled)
 	}
 	return parts(alone, tables)
 }

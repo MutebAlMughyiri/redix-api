@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 )
@@ -20,9 +21,9 @@ import (
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
 // as the app's chips name them (redix-app #104), a payout and a sale by their sides' (redix-api #229); a kind's word is also how an account's history names an entry of it.
 var (
-	entryKinds = [...]string{ledger.Purchase: "entries.purchases", ledger.ContractorPayment: "entries.contractorPayments", ledger.Revenue: "categories.sideRevenue",
-		ledger.PartnersEquity: "categories.sidePartnersEquity", ledger.Distribution: "categories.sidePartnersEquity",
-		ledger.Sale: "categories.sideRevenue"}
+	entryKinds = [...]string{ledger.Purchase: translations.EntriesPurchases, ledger.ContractorPayment: translations.EntriesContractorPayments, ledger.Revenue: translations.CategoriesSideRevenue,
+		ledger.PartnersEquity: translations.CategoriesSidePartnersEquity, ledger.Distribution: translations.CategoriesSidePartnersEquity,
+		ledger.Sale: translations.CategoriesSideRevenue}
 	entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
 )
 
@@ -71,7 +72,7 @@ func (s site) entriesCount(w http.ResponseWriter, r *http.Request, p page) {
 
 // kindFilter is Entries' kind filter as the approved design draws it (redix-api #183): the kinds by their names, each chosen when query holds it.
 func kindFilter(p page, query url.Values) filter {
-	kinds := filter{id: "entries.kindChoice", label: "entries.kind", several: true}
+	kinds := filter{id: "entries.kindChoice", label: translations.EntriesKind, several: true}
 	for kind, word := range entryKinds[:ledger.Distribution] {
 		name := ledger.Kind(kind).Name()
 		kinds.choices = append(kinds.choices, filterChoice{id: "entries.kind." + name, name: "kinds", value: name, word: p.words.Of(word),
@@ -82,7 +83,7 @@ func kindFilter(p page, query url.Values) filter {
 
 // statusFilter is Entries' status filter as the approved design draws it (redix-api #183): the statuses, each chosen when query holds it.
 func statusFilter(p page, query url.Values) filter {
-	statuses := filter{id: "entries.statusChoice", label: "entries.status", several: true}
+	statuses := filter{id: "entries.statusChoice", label: translations.EntriesStatus, several: true}
 	for _, status := range entryStatuses {
 		name := status.Name()
 		statuses.choices = append(statuses.choices, filterChoice{id: "entries.status." + name, name: "statuses", value: name, word: p.words.Of(status.Word()),
@@ -147,7 +148,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 		s.answerEntry(w, r, p, entryID, said{refusal: projectFinished})
 		return
 	}
-	shown := said{notice: map[string]string{"send": "expenses.sent", "remove": "swipe.removed"}[action]}
+	shown := said{notice: map[string]string{"send": translations.ExpensesSent, "remove": translations.SwipeRemoved}[action]}
 	err := s.change(r, p, func(c changes.Change) error {
 		switch action {
 		case "approve":
@@ -173,7 +174,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		shown, err = said{refusal: refusalWord(refused, action)}, nil
 	}
-	if action == "reject" && shown.refusal == "approvals.reasonRequired" {
+	if action == "reject" && shown.refusal == translations.ApprovalsReasonRequired {
 		shown.asking = "reject"
 	}
 	if err != nil {
@@ -208,9 +209,9 @@ var actionNeeds = map[string]access.Permission{"approve": access.ApproveEntries,
 func refusalWord(refused changes.Refusal, action string) string {
 	switch {
 	case refused.Status == http.StatusNotFound:
-		return "approvals.unknownEntry"
+		return translations.ApprovalsUnknownEntry
 	case refused.Code == "":
-		return "entries.notYours"
+		return translations.EntriesNotYours
 	case action == "reject":
 		return refusalKey("approvals", refused.Code)
 	case action == "describe":

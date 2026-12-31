@@ -3,24 +3,28 @@
 
 package web
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
 
 // noticesList is Notifications as the app's screen lists them (UC-036): a search, then what the person was told, newest first, each in the
 // app's words, bold while unread, its project and its day; a row opens what it is about.
 templ noticesList(p page, shown noticesShown) {
 	<div class="view-head">
-		<h2 id="notifications.title">{ p.words.Of("notifications.title") }</h2>
+		<h2 id="notifications.title">{ p.words.Of(translations.NotificationsTitle) }</h2>
 		<span id="notifications.actions" class="head-actions">
 			@searchToggle(p, "notifications.searchToggle", "/tab/notifications")
 		</span>
 	</div>
 	if p.searching {
 		<form id="notifications.filters" class="filters" hx-get="/tab/notifications" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			@searchField(p, "notifications", "notifications.title", shown.text)
+			@searchField(p, "notifications", translations.NotificationsTitle, shown.text)
 		</form>
 	}
 	if len(shown.page) == 0 {
-		<p id="notifications.empty" class="empty">{ p.words.Of("notifications.empty") }</p>
+		<p id="notifications.empty" class="empty">{ p.words.Of(translations.NotificationsEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="notifications.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
@@ -56,5 +60,5 @@ templ noticeRows(p page, shown noticesShown) {
 // while none is; carried out of band once one was opened; asked again every minute while the page is in view (the owner, 28 Dec 2026), and
 // once as it comes back into view, a tab behind others asking nothing (redix-api #232).
 templ noticesCount(p page, unread int64, outOfBand bool) {
-	<span id="web.notifications.count" class="chip" hidden?={ unread == 0 } aria-label={ p.words.Of("notifications.title") } hx-get="/notifications/count" hx-trigger="every 60s [document.visibilityState === 'visible'], visibilitychange[document.visibilityState === 'visible'] from:document" hx-target="this" hx-swap="outerHTML" { swapOutOfBand(outOfBand)... }>{ strconv.FormatInt(unread, 10) }</span>
+	<span id="web.notifications.count" class="chip" hidden?={ unread == 0 } aria-label={ p.words.Of(translations.NotificationsTitle) } hx-get="/notifications/count" hx-trigger="every 60s [document.visibilityState === 'visible'], visibilitychange[document.visibilityState === 'visible'] from:document" hx-target="this" hx-swap="outerHTML" { swapOutOfBand(outOfBand)... }>{ strconv.FormatInt(unread, 10) }</span>
 }

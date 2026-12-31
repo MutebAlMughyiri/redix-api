@@ -13,6 +13,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -55,5 +56,5 @@ func emailsText(p page, choices users.EmailChoices) string {
 			on++
 		}
 	}
-	return p.words.Of("emails.line", strconv.Itoa(on))
+	return p.words.Of(translations.EmailsLine, strconv.Itoa(on))
 }

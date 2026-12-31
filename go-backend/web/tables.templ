@@ -12,6 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // tableForm is New table or a table's Edit in the popup (redix-api #196 R3, R5, R7, R8): its item; on an Edit what tableLine says of it, since no
@@ -22,7 +23,7 @@ import (
 // R16) -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
 // why it could not be kept; Delete on an Edit, asked first.
 templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
-	@popup(p, "table", formTitle(p, asked.table.ID == uuid.Nil, "tables.new", "tables.edit")) {
+	@popup(p, "table", formTitle(p, asked.table.ID == uuid.Nil, translations.TablesNew, translations.TablesEdit)) {
 		<form
 			id="table.form"
 			class="details-form"
@@ -39,7 +40,7 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			} else {
 				<p id="table.line" class="hint">{ tableLine(p, asked.table) }</p>
 				<div class="field">
-					<label id="table.item.label" for="table.item">{ p.words.Of("tables.item") }</label>
+					<label id="table.item.label" for="table.item">{ p.words.Of(translations.TablesItem) }</label>
 					<select id="table.item" name="item">
 						<option id="table.item.option.none" value="">{ asked.item.Name }</option>
 						@itemOptions("table.item", asked.offered, typed.item)
@@ -47,12 +48,12 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 				</div>
 			}
 			<div class="field">
-				<label id="table.name.label" for="table.name">{ p.words.Of("tables.name") }</label>
+				<label id="table.name.label" for="table.name">{ p.words.Of(translations.TablesName) }</label>
 				<input id="table.name" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } placeholder={ asked.item.Name } autofocus/>
 			</div>
 			if asked.asksCapital() {
 				<div class="field">
-					<label id="table.capitalTable.label" for="table.capitalTable">{ p.words.Of("tables.capitalTable") }</label>
+					<label id="table.capitalTable.label" for="table.capitalTable">{ p.words.Of(translations.TablesCapitalTable) }</label>
 					<select id="table.capitalTable" name="capitalTable">
 						for _, capital := range asked.capitals {
 							<option id={ "table.capitalTable.option." + capital.ID.String() } value={ capital.ID.String() } selected?={ capital.ID == typed.capitalTable }>{ capital.Title }</option>
@@ -63,22 +64,22 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			if asked.asksContract() {
 				<label id="table.contract" class="tick">
 					<input id="table.contract.input" type="checkbox" name="contract" value="on" checked?={ typed.isContract } hx-get={ "/popup" + asked.path() } hx-include="closest form" hx-target={ popupTarget } { gray(asked.contractRefusal(p))... }/>
-					<span id="table.contract.label">{ p.words.Of("tables.isContract") }</span>
+					<span id="table.contract.label">{ p.words.Of(translations.TablesIsContract) }</span>
 				</label>
 				if typed.isContract {
 					<div class="field">
-						<label id="table.value.label" for="table.value">{ p.words.Of("contracts.contractValue") }</label>
+						<label id="table.value.label" for="table.value">{ p.words.Of(translations.ContractsContractValue) }</label>
 						<input id="table.value" name="value" { moneyField(false)... } value={ typed.value }/>
 					</div>
 				}
 			}
-			<p id="table.columns.heading" class="section-title">{ p.words.Of("columns.title") }</p>
+			<p id="table.columns.heading" class="section-title">{ p.words.Of(translations.ColumnsTitle) }</p>
 			<table id="table.columns" class="grid ticks">
 				<thead>
 					<tr id="table.columns.head">
-						<th id="table.columns.head.name">{ p.words.Of("columns.name") }</th>
-						<th id="table.columns.head.in">{ p.words.Of("tables.inTable") }</th>
-						<th id="table.columns.head.required">{ p.words.Of("columns.required") }</th>
+						<th id="table.columns.head.name">{ p.words.Of(translations.ColumnsName) }</th>
+						<th id="table.columns.head.in">{ p.words.Of(translations.TablesInTable) }</th>
+						<th id="table.columns.head.required">{ p.words.Of(translations.ColumnsRequired) }</th>
 					</tr>
 				</thead>
 				<tbody id="table.columns.rows">
@@ -87,7 +88,7 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 					}
 				</tbody>
 			</table>
-			<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("tables.missingColumn") }</button>
+			<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of(translations.TablesMissingColumn) }</button>
 			for at, warning := range typed.warnings {
 				<p id={ "table.warning." + strconv.Itoa(at) } class="refusal" role="alert">{ warning }</p>
 			}
@@ -96,10 +97,10 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			}
 			@saidRefused(p, "table.form", answer)
 			<span id="table.formActions" class="details-actions">
-				<button id="table.save" class="primary small" type="submit" { gray(tableRefusal(p, asked, asked.saveNeeds(), access.EditContracts))... }>{ p.words.Of("columns.save") }</button>
-				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
+				<button id="table.save" class="primary small" type="submit" { gray(tableRefusal(p, asked, asked.saveNeeds(), access.EditContracts))... }>{ p.words.Of(translations.ColumnsSave) }</button>
+				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of(translations.CommonCancel) }</button>
 				if asked.table.ID != uuid.Nil {
-					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } { gray(tableRefusal(p, asked, access.DeleteTables, access.DeleteContracts))... }>{ p.words.Of("swipe.remove") }</button>
+					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } { gray(tableRefusal(p, asked, access.DeleteTables, access.DeleteContracts))... }>{ p.words.Of(translations.SwipeRemove) }</button>
 				}
 			</span>
 		</form>
@@ -128,10 +129,10 @@ templ tickRow(p page, column structure.Column, typed tableTyped) {
 			if column.Holds.IsFixed() {
 				<input id={ "table.column." + column.ID.String() + ".fixed" } type="hidden" name="column" value={ column.ID.String() }/>
 			}
-			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.words.Of("tables.inTable") }/>
+			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.words.Of(translations.TablesInTable) }/>
 		</td>
 		<td id={ "table.column." + column.ID.String() + ".required" }>
-			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || !column.Holds.MayBeAsked() } aria-label={ p.words.Of("columns.required") }/>
+			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || !column.Holds.MayBeAsked() } aria-label={ p.words.Of(translations.ColumnsRequired) }/>
 		</td>
 	</tr>
 }

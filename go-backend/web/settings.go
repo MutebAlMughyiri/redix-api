@@ -11,6 +11,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -54,7 +55,7 @@ func themeOf(r *http.Request) string {
 
 // themeWord is the word of an appearance, as the app's segments name them.
 func themeWord(theme string) string {
-	return map[string]string{"system": "sharedSettings.themeSystem", "light": "sharedSettings.themeLight", "dark": "sharedSettings.themeDark"}[theme]
+	return map[string]string{"system": translations.SharedSettingsThemeSystem, "light": translations.SharedSettingsThemeLight, "dark": translations.SharedSettingsThemeDark}[theme]
 }
 
 // chooseTheme keeps the appearance chosen in Settings and opens the page again in it, as the language is chosen (#175 D1).

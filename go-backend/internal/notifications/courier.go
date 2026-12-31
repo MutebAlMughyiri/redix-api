@@ -131,7 +131,7 @@ func (c *Courier) deliver(ctx context.Context) {
 // titleOf is what a push or an email of kind about the project named projectName is titled in words: the project's name, or REDIX for a
 // rejected request to join, whose project stays hidden (redix-api #202 G6, the owner, 28 Dec 2026).
 func titleOf(kind Kind, projectName string, words map[string]string) string {
-	return cmp.Or(kind.ProjectNameOf(projectName), words["app.title"])
+	return cmp.Or(kind.ProjectNameOf(projectName), words[translations.AppTitle])
 }
 
 // mail sends each email row to its person when wanted says so, laid out by the notice template (#124 R5, D4); the welcome by its own, with the
@@ -179,8 +179,8 @@ func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow) {
 			continue
 		}
 		words := c.words.In(row.Language)
-		text := translations.Fill(words[kind.TelegramWord()], kind.ProjectNameOf(row.ProjectName)) + "\n" + words["notifications.buttonsBelow"]
-		if err := c.Messenger.Message(ctx, row.TelegramChat, text, [][]Button{{{words["notifications.openOnWeb"], c.linkOf(row.NotificationID)}}, c.appButtons(words)}); err != nil {
+		text := translations.Fill(words[kind.TelegramWord()], kind.ProjectNameOf(row.ProjectName)) + "\n" + words[translations.NotificationsButtonsBelow]
+		if err := c.Messenger.Message(ctx, row.TelegramChat, text, [][]Button{{{words[translations.NotificationsOpenOnWeb], c.linkOf(row.NotificationID)}}, c.appButtons(words)}); err != nil {
 			c.log.Error("a Telegram message was not sent", "kind", kind.Name(), "error", err)
 		}
 	}
@@ -189,8 +189,8 @@ func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow) {
 // appButtons are the welcome's buttons for the stores set, in the owner's order: the iPhone's, Android's and Huawei's (#219 R13).
 func (c *Courier) appButtons(words map[string]string) []Button {
 	var buttons []Button
-	for _, app := range []Button{{words["notifications.iphoneApp"], c.Stores.AppStore}, {words["notifications.androidApp"], c.Stores.GooglePlay},
-		{words["notifications.huaweiApp"], c.Stores.AppGallery}} {
+	for _, app := range []Button{{words[translations.NotificationsIphoneApp], c.Stores.AppStore}, {words[translations.NotificationsAndroidApp], c.Stores.GooglePlay},
+		{words[translations.NotificationsHuaweiApp], c.Stores.AppGallery}} {
 		if app.Link != "" {
 			buttons = append(buttons, app)
 		}

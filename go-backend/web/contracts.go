@@ -22,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // contractFilter is one of Contracts' filters, by the name contracts.Kept keeps by, and its word.
@@ -30,12 +31,12 @@ type contractFilter struct {
 }
 
 // contractFilters are Contracts' filters, in the app's order: every contract, those overrun, those with no value.
-var contractFilters = []contractFilter{{"all", "contracts.filterAll"}, {"overrun", "contracts.filterOverrun"}, {"noValue", "contracts.filterNoValue"}}
+var contractFilters = []contractFilter{{"all", translations.ContractsFilterAll}, {"overrun", translations.ContractsFilterOverrun}, {"noValue", translations.ContractsFilterNoValue}}
 
 // stateFilter is Contracts' filter as the approved design draws it (redix-api #183): every contract, those past their value and those with no value
 // ones, each with how many, the one chosen.
 func (s contractsShown) stateFilter(p page) filter {
-	states := filter{id: "contracts.filterChoice", label: "common.filter"}
+	states := filter{id: "contracts.filterChoice", label: translations.CommonFilter}
 	for _, state := range contractFilters {
 		states.choices = append(states.choices, filterChoice{id: "contracts.filter." + state.name, name: "filter", value: state.name,
 			word: parts(p.words.Of(state.word), strconv.Itoa(s.counted[state.name])), chosen: state.name == s.filter})
@@ -63,7 +64,7 @@ func (s contractsShown) contractOf(contractID uuid.UUID) (contracts.View, bool) 
 // contractValue is a contract's value as the app's card writes it: not set for a contract with no value.
 func contractValue(p page, contract contracts.View) string {
 	if contract.HasNoValue {
-		return p.words.Of("contracts.valueNotSet")
+		return p.words.Of(translations.ContractsValueNotSet)
 	}
 	return statement.Money(contract.Value)
 }
@@ -91,11 +92,11 @@ func contractTerms(contract contracts.View) string {
 // contractWaiting is the app's line under a contract with payments waiting for approval: what waits and, but for a contract with no value, what
 // will remain once it is approved, as the contract's answer says it (findings row 297).
 func contractWaiting(p page, contract contracts.View) string {
-	waiting := p.words.Of("contracts.pending") + " " + money(contract.Pending)
+	waiting := p.words.Of(translations.ContractsPending) + " " + money(contract.Pending)
 	if contract.HasNoValue {
 		return waiting
 	}
-	return parts(waiting, money(contract.RemainingAfterApproval)+" "+p.words.Of("contracts.afterApproval"))
+	return parts(waiting, money(contract.RemainingAfterApproval)+" "+p.words.Of(translations.ContractsAfterApproval))
 }
 
 // contractsOf is Contracts as p's caller sees it with what query chose, and the page it asks, through the rules the app's routes answer
@@ -165,8 +166,8 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 	figures := []struct {
 		text, refusal string
 		into          *fixed.Number
-	}{{typed.value, "contracts.invalidValue", &terms.Value}, {typed.unitPrice, "contracts.invalidUnitPrice", &terms.UnitPrice},
-		{typed.quantity, "contracts.invalidQuantity", &terms.Quantity}}
+	}{{typed.value, translations.ContractsInvalidValue, &terms.Value}, {typed.unitPrice, translations.ContractsInvalidUnitPrice, &terms.UnitPrice},
+		{typed.quantity, translations.ContractsInvalidQuantity, &terms.Quantity}}
 	for _, figure := range figures {
 		number, isNumber := typedIn(figure.text)
 		switch {

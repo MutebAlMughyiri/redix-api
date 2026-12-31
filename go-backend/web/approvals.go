@@ -17,19 +17,20 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // approvalFilter is one of Approvals' filters, as the app's: its name, its word, and the kind of entry it keeps, every kind for "".
 type approvalFilter struct{ name, word, kind string }
 
 // approvalFilters are Approvals' filters, in the app's order: everything, purchases, contractor payments.
-var approvalFilters = []approvalFilter{{"all", "approvals.all", ""}, {"purchases", "approvals.purchases", ledger.Purchase.Name()},
-	{"contractorPayments", "approvals.contractorPayments", ledger.ContractorPayment.Name()}}
+var approvalFilters = []approvalFilter{{"all", translations.ApprovalsAll, ""}, {"purchases", translations.ApprovalsPurchases, ledger.Purchase.Name()},
+	{"contractorPayments", translations.ApprovalsContractorPayments, ledger.ContractorPayment.Name()}}
 
 // kindFilter is Approvals' kind filter as the approved design draws it (redix-api #183): everything, purchases and contractor payments, each
 // with how many wait, as entries.PendingCounted counts them for the app too (redix-api #235 D7), the one chosen.
 func (a approvals) kindFilter(p page) filter {
-	kinds := filter{id: "approvals.filterChoice", label: "entries.kind"}
+	kinds := filter{id: "approvals.filterChoice", label: translations.EntriesKind}
 	for _, kind := range approvalFilters {
 		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + kind.name, name: "filter", value: kind.name,
 			word: parts(p.words.Of(kind.word), strconv.Itoa(a.counted[kind.name])), chosen: kind == a.filter})
@@ -40,7 +41,7 @@ func (a approvals) kindFilter(p page) filter {
 // approvalKindFilter is the approval history's kind filter as the approved design draws it (redix-api #183): everything, purchases and
 // contractor payments, the one query holds chosen.
 func approvalKindFilter(p page, shown history) filter {
-	kinds := filter{id: "approvalHistory.kindChoice", label: "entries.kind", choices: []filterChoice{{id: "approvalHistory.all", name: "kind", word: p.words.Of("history.all"),
+	kinds := filter{id: "approvalHistory.kindChoice", label: translations.EntriesKind, choices: []filterChoice{{id: "approvalHistory.all", name: "kind", word: p.words.Of(translations.HistoryAll),
 		chosen: shown.query.Get("kind") == ""}}}
 	for _, kind := range approvalFilters[1:] {
 		kinds.choices = append(kinds.choices, filterChoice{id: "approvalHistory.kind." + kind.kind, name: "kind", value: kind.kind, word: p.words.Of(kind.word),

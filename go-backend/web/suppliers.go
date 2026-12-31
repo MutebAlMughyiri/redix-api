@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // suppliersShown is Suppliers as the app's screen shows it (UC-017): the register, disabled suppliers included, by name, the search typed, and
@@ -38,9 +39,9 @@ func supplierDetails(p page, supplier suppliers.View) string {
 	standing := ""
 	switch {
 	case !supplier.IsActive:
-		standing = p.words.Of("suppliers.disabled")
+		standing = p.words.Of(translations.SuppliersDisabled)
 	case supplier.Pending():
-		standing = p.words.Of("suppliers.pendingApproval")
+		standing = p.words.Of(translations.SuppliersPendingApproval)
 	}
 	return parts(standing, supplier.VatNumber)
 }

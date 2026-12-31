@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
@@ -26,17 +27,17 @@ func permissionWords(p page, permissions []access.Permission) string {
 	for _, permission := range permissions {
 		names = append(names, p.words.Of(permission.Word()))
 	}
-	return strings.Join(names, p.words.Of("common.listSeparator"))
+	return strings.Join(names, p.words.Of(translations.CommonListSeparator))
 }
 
 // askedFor is what a request asks as the app says it: a line naming the permissions given, a line naming those taken.
 func askedFor(p page, gives, takes []access.Permission) []string {
 	var lines []string
 	if len(gives) > 0 {
-		lines = append(lines, p.words.Of("permissionRequests.gives", permissionWords(p, gives)))
+		lines = append(lines, p.words.Of(translations.PermissionRequestsGives, permissionWords(p, gives)))
 	}
 	if len(takes) > 0 {
-		lines = append(lines, p.words.Of("permissionRequests.takes", permissionWords(p, takes)))
+		lines = append(lines, p.words.Of(translations.PermissionRequestsTakes, permissionWords(p, takes)))
 	}
 	return lines
 }
@@ -101,7 +102,7 @@ func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	saying, err := s.askingChange(p, r, func(c changes.Change) error { return users.Withdraw(c) }, "permissionRequests.withdrawn")
+	saying, err := s.askingChange(p, r, func(c changes.Change) error { return users.Withdraw(c) }, translations.PermissionRequestsWithdrawn)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -171,7 +172,7 @@ func (s site) sendRequest(w http.ResponseWriter, r *http.Request, p page) {
 	saying, err := s.askingChange(p, r, func(c changes.Change) error {
 		_, err := users.Ask(c, gives, takes, r.PostFormValue("reason"))
 		return err
-	}, "permissionRequests.sent")
+	}, translations.PermissionRequestsSent)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -274,9 +275,9 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	act, done := func(c changes.Change) error { return users.Approve(c, requestID) }, "permissionRequests.approvedDone"
+	act, done := func(c changes.Change) error { return users.Approve(c, requestID) }, translations.PermissionRequestsApprovedDone
 	if action == "reject" {
-		act, done = func(c changes.Change) error { return users.Reject(c, requestID, r.PostFormValue("reason")) }, "permissionRequests.rejectedDone"
+		act, done = func(c changes.Change) error { return users.Reject(c, requestID, r.PostFormValue("reason")) }, translations.PermissionRequestsRejectedDone
 	}
 	saying, err := s.askingChange(p, r, act, done)
 	if err != nil {

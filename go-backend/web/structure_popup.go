@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // itemAsking is a form of an item's, as the app's dialogs ask it: its title, and which of its parts it asks.
@@ -23,10 +24,10 @@ type itemAsking struct {
 // itemAskings are an item's forms by what they ask: a new item - its name, its side and its main category, its tables added afterward, one popup each
 // (redix-api #196 R1) -, its Rename, its Change side, and the main category it is in.
 var itemAskings = map[string]itemAsking{
-	"add":      {title: "items.new", save: "items.new", name: true, side: true, category: true},
-	"rename":   {title: "categories.rename", save: "categories.save", name: true},
-	"side":     {title: "categories.changeSide", save: "categories.save", side: true},
-	"category": {title: "categories.mainCategory", save: "categories.save", category: true},
+	"add":      {title: translations.ItemsNew, save: translations.ItemsNew, name: true, side: true, category: true},
+	"rename":   {title: translations.CategoriesRename, save: translations.CategoriesSave, name: true},
+	"side":     {title: translations.CategoriesChangeSide, save: translations.CategoriesSave, side: true},
+	"category": {title: translations.CategoriesMainCategory, save: translations.CategoriesSave, category: true},
 }
 
 // structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
@@ -52,7 +53,7 @@ func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, said{}))
 	case kind == "item" && itemFound && asking == "delete":
 		draw(w, r, http.StatusOK, itemDeletion(p, item, said{}))
-	case kind == "item" && itemFound && itemAskings[asking].save == "categories.save":
+	case kind == "item" && itemFound && itemAskings[asking].save == translations.CategoriesSave:
 		draw(w, r, http.StatusOK, itemForm(p, shown, line, item, asking, said{}))
 	default:
 		http.NotFound(w, r)

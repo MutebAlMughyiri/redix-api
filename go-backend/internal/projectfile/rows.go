@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -47,8 +48,8 @@ type words struct {
 //
 //apidoc:gathers
 func (i *importing) record(places []place) ([]kept, error) {
-	says := words{isOutside: map[string]bool{i.says["contractorPayments.inside"]: false, i.says["contractorPayments.outside"]: true},
-		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says["toggle.on"]}
+	says := words{isOutside: map[string]bool{i.says[translations.ContractorPaymentsInside]: false, i.says[translations.ContractorPaymentsOutside]: true},
+		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says[translations.ToggleOn]}
 	type found struct {
 		inFile  int
 		refusal Refusal

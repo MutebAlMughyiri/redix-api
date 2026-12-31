@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 )
@@ -126,7 +127,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 	refusal, documentID := "", uuid.Nil
 	switch {
 	case noFileSent(err):
-		refusal = "documents.fileRequired"
+		refusal = translations.DocumentsFileRequired
 	case err != nil:
 		failed(w, r, err)
 		return
@@ -152,7 +153,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	document, _ := shown.documentOf(documentID)
-	draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{notice: "documents.saved"}), contentBeside(p, "documents", documentsList(p, shown)))
+	draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{notice: translations.DocumentsSaved}), contentBeside(p, "documents", documentsList(p, shown)))
 }
 
 // removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed

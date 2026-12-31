@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -88,7 +89,7 @@ func setSession(w http.ResponseWriter, name, value string, lasts time.Duration) 
 // ended is the sign-in form's message for r: the session ended, when r still carried one, as the app says it (signIn.sessionExpired).
 func ended(r *http.Request) string {
 	if _, err := r.Cookie(refreshCookie); err == nil {
-		return "signIn.sessionExpired"
+		return translations.SignInSessionExpired
 	}
 	return ""
 }

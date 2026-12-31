@@ -14,6 +14,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // registering is the Register new project form as typed so far: what goes into projects.Start, the units added one at a time.
@@ -86,6 +87,6 @@ func (s site) register(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w, r, err)
 		return
 	}
-	p.notice = parts(typed.name, p.words.Of("projects.pending"))
+	p.notice = parts(typed.name, p.words.Of(translations.ProjectsPending))
 	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering()), projectMenuBeside(p))
 }

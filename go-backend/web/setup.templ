@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // popup is a form of the setup pages in the shell's one popup (redix-api #196 R12): its title and ✕, which closes it as Escape does, then the form.
@@ -15,7 +16,7 @@ templ popup(p page, id, title string) {
 	<div id={ id + ".popup" } class="popup-frame">
 		<div class="details-head">
 			<h3 id={ id + ".popupTitle" }>{ title }</h3>
-			<button id={ id + ".popupClose" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>✕</button>
+			<button id={ id + ".popupClose" } class="x" type="button" aria-label={ p.words.Of(translations.WebClose) } hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>✕</button>
 		</div>
 		{ children... }
 	</div>
@@ -50,9 +51,9 @@ templ refusalLine(p page, id, word string, values ...string) {
 templ deletion(p page, id, title, path string, answer said) {
 	@popup(p, id+".deletion", title) {
 		<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target={ popupTarget }>
-			<p id={ id + ".deleteQuestion" } class="section-title">{ p.words.Of("swipe.question") }</p>
+			<p id={ id + ".deleteQuestion" } class="section-title">{ p.words.Of(translations.SwipeQuestion) }</p>
 			@saidRefused(p, id+".deleteForm", answer)
-			@popupActions(p, id+".deletion", p.words.Of("swipe.remove"))
+			@popupActions(p, id+".deletion", p.words.Of(translations.SwipeRemove))
 		</form>
 	}
 }
@@ -61,7 +62,7 @@ templ deletion(p page, id, title, path string, answer said) {
 templ popupActions(p page, id, save string) {
 	<span id={ id + ".formActions" } class="details-actions">
 		<button id={ id + ".save" } class="primary small" type="submit">{ save }</button>
-		<button id={ id + ".cancel" } class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
+		<button id={ id + ".cancel" } class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of(translations.CommonCancel) }</button>
 	</span>
 }
 

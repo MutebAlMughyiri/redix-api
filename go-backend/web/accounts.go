@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // accountGroup is a type of account as Accounts groups them, its name and its word the type's own, with the word of its group.
@@ -24,7 +25,7 @@ type accountGroup struct {
 }
 
 // accountGroups are the types of account in the order the app groups them, each at its type: banks, then cash custodies.
-var accountGroups = [...]accountGroup{accounts.Bank: {accounts.Bank, "accounts.banks"}, accounts.CashCustody: {accounts.CashCustody, "accounts.custodies"}}
+var accountGroups = [...]accountGroup{accounts.Bank: {accounts.Bank, translations.AccountsBanks}, accounts.CashCustody: {accounts.CashCustody, translations.AccountsCustodies}}
 
 // groupOf is the group of account's type.
 func groupOf(account accounts.View) accountGroup { return accountGroups[account.Type] }
@@ -53,11 +54,11 @@ func (a accountsShown) details(p page, account accounts.View) string {
 	counted := ""
 	for _, balance := range a.latest.Balances {
 		if balance.AccountID == account.ID && balance.WasChecked {
-			counted = p.words.Of("accounts.counted", money(balance.ActualBalance))
+			counted = p.words.Of(translations.AccountsCounted, money(balance.ActualBalance))
 		}
 	}
 	if !account.IsActive {
-		return parts(p.words.Of("accounts.disabled"), counted)
+		return parts(p.words.Of(translations.AccountsDisabled), counted)
 	}
 	return parts(p.words.Of(groupOf(account).Word()), account.CustodianName, counted)
 }
@@ -146,7 +147,7 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown.refusal == "" && r.PathValue("action") == "delete" {
-		shown.notice = "accounts.deleted"
+		shown.notice = translations.AccountsDeleted
 	}
 	listed, err := s.accountsOf(r.Context(), p)
 	if err != nil {
@@ -164,8 +165,8 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 // accountFilter is the account history's account filter as the approved design draws it (redix-api #183): every account, then each, the one
 // shown's query holds chosen.
 func (a accountsShown) accountFilter(p page, shown history) filter {
-	all := filter{id: "accountHistory.accountChoice", label: "expenses.account", choices: []filterChoice{{id: "accountHistory.accountChoice.option.none", name: "account",
-		word: p.words.Of("history.all"), chosen: shown.query.Get("account") == ""}}}
+	all := filter{id: "accountHistory.accountChoice", label: translations.ExpensesAccount, choices: []filterChoice{{id: "accountHistory.accountChoice.option.none", name: "account",
+		word: p.words.Of(translations.HistoryAll), chosen: shown.query.Get("account") == ""}}}
 	for _, account := range a.accounts {
 		all.choices = append(all.choices, filterChoice{id: "accountHistory.account." + account.ID.String(), name: "account", value: account.ID.String(), word: account.Name,
 			chosen: account.ID.String() == shown.query.Get("account")})

@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // ownerWords are where each owner's words start, so a refused row says why in the words of the rule that refused it, as the app's
@@ -61,10 +62,10 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	content, _, err := web.FormFile(r)
-	answer := loaded{refusal: "projects.loadFile.projectFinished", asks: step == "preview"}
+	answer := loaded{refusal: translations.ProjectsLoadFileProjectFinished, asks: step == "preview"}
 	switch {
 	case noFileSent(err):
-		answer.refusal = "documents.fileRequired"
+		answer.refusal = translations.DocumentsFileRequired
 	case err != nil:
 		failed(w, r, err)
 		return
@@ -105,16 +106,16 @@ func (p page) loadedWords(done projectfile.Loaded) string {
 	for _, added := range done.Adds {
 		adds = append(adds, p.words.Of("projects.importPart."+added.Part, strconv.Itoa(added.Count)))
 	}
-	said := p.words.Of("projects.importNothing")
+	said := p.words.Of(translations.ProjectsImportNothing)
 	if len(adds) > 0 {
-		said = p.words.Of("projects.importAdds", p.project.Name, parts(adds...))
+		said = p.words.Of(translations.ProjectsImportAdds, p.project.Name, parts(adds...))
 	}
 	records := ""
 	switch {
 	case done.Report > 0:
-		records = p.words.Of("projects.loadFileDone", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables), strconv.FormatInt(done.Report, 10))
+		records = p.words.Of(translations.ProjectsLoadFileDone, strconv.Itoa(done.Entries), strconv.Itoa(done.Tables), strconv.FormatInt(done.Report, 10))
 	case done.Entries > 0:
-		records = p.words.Of("projects.loadFileDoneNoReport", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
+		records = p.words.Of(translations.ProjectsLoadFileDoneNoReport, strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
 	}
 	return parts(said, records)
 }
@@ -131,7 +132,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w, r, err)
 		return
 	}
-	web.SendFile(w, statement.WorkbookType, p.words.Of("projects.tablesFileName", projectName)+".xlsx", content)
+	web.SendFile(w, statement.WorkbookType, p.words.Of(translations.ProjectsTablesFileName, projectName)+".xlsx", content)
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
@@ -147,7 +148,7 @@ func (s site) archiveFile(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	at := s.Clock.Now().In(p.location()).Format("2006-01-02 15.04")
-	web.SendFile(w, "application/json", p.words.Of("projects.archiveFileName", projectName, at)+".json", content)
+	web.SendFile(w, "application/json", p.words.Of(translations.ProjectsArchiveFileName, projectName, at)+".json", content)
 }
 
 // retrieved is what Retrieve says: the preview of the archive chosen, what it retrieved, or why not, with the project an archive of another is
@@ -179,10 +180,10 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	preview := step == "preview"
 	content, _, err := web.FormFile(r)
-	answer := retrieved{refusal: "projects.retrieve.projectFinished"}
+	answer := retrieved{refusal: translations.ProjectsRetrieveProjectFinished}
 	switch {
 	case noFileSent(err):
-		answer.refusal = "documents.fileRequired"
+		answer.refusal = translations.DocumentsFileRequired
 	case err != nil:
 		failed(w, r, err)
 		return
@@ -197,7 +198,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	answer.when = momentText(answer.preview.ArchivedAt, p.location())
 	if !preview && answer.refusal == "" {
-		answer.notice = p.words.Of("projects.retrieveDone", answer.when, strconv.FormatInt(answer.preview.After["entries"], 10))
+		answer.notice = p.words.Of(translations.ProjectsRetrieveDone, answer.when, strconv.FormatInt(answer.preview.After["entries"], 10))
 		draw(w, r, http.StatusOK, retrieveView(p, answer))
 		return
 	}
@@ -206,6 +207,6 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p page) {
 
 // partLine is a part's line in the preview, as the app's question writes it: its name, how many the project holds now and after.
 func partLine(p page, preview archive.Retrieval, part string) string {
-	return labelled(p.words.Of("projects.retrieve.part."+part), parts(p.words.Of("projects.retrieveNow")+" "+strconv.FormatInt(preview.Now[part], 10),
-		p.words.Of("projects.retrieveAfter")+" "+strconv.FormatInt(preview.After[part], 10)))
+	return labelled(p.words.Of("projects.retrieve.part."+part), parts(p.words.Of(translations.ProjectsRetrieveNow)+" "+strconv.FormatInt(preview.Now[part], 10),
+		p.words.Of(translations.ProjectsRetrieveAfter)+" "+strconv.FormatInt(preview.After[part], 10)))
 }

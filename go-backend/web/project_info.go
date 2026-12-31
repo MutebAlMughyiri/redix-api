@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -30,15 +31,15 @@ type infoAsking struct {
 // infoAskings are More info's forms by what they ask (UC-006): the name, the time zone, the location, a unit added, a unit deleted, the
 // description and «تفعيل البيع» (redix-api #229 D4), both kept in place, and the project closed.
 var infoAskings = map[string]infoAsking{
-	"rename": {needs: access.EditProject, title: "projects.rename", label: "projects.name", save: "projects.save",
+	"rename": {needs: access.EditProject, title: translations.ProjectsRename, label: translations.ProjectsName, save: translations.ProjectsSave,
 		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.RenameProject(c, typed) }},
-	"timeZone": {needs: access.EditProject, title: "projects.timeZone", label: "projects.name", save: "projects.save",
+	"timeZone": {needs: access.EditProject, title: translations.ProjectsTimeZone, label: translations.ProjectsName, save: translations.ProjectsSave,
 		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.SetTimeZone(c, typed) }},
-	"location": {needs: access.EditProject, title: "projectInfo.location", label: "projects.name", save: "projects.save",
+	"location": {needs: access.EditProject, title: translations.ProjectInfoLocation, label: translations.ProjectsName, save: translations.ProjectsSave,
 		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.LocateProject(c, typed) }},
-	"unit": {needs: access.AddUnits, title: "projects.addUnit", label: "projects.unitName", save: "projects.addUnit",
+	"unit": {needs: access.AddUnits, title: translations.ProjectsAddUnit, label: translations.ProjectsUnitName, save: translations.ProjectsAddUnit,
 		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.AddUnit(c, typed) }},
-	"deleteUnit": {needs: access.DeleteUnits, title: "swipe.remove", label: "projects.name", save: "swipe.remove",
+	"deleteUnit": {needs: access.DeleteUnits, title: translations.SwipeRemove, label: translations.ProjectsName, save: translations.SwipeRemove,
 		keep: func(c changes.Change, _ string, unit projects.Unit) error { return projects.DeleteUnit(c, unit.ID) }},
 	"describe": {needs: access.EditProject, inPlace: true,
 		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.DescribeProject(c, typed) }},
@@ -46,12 +47,12 @@ var infoAskings = map[string]infoAsking{
 		keep: func(c changes.Change, typed string, _ projects.Unit) error {
 			return projects.SellProject(c, typed == structure.On)
 		}},
-	"close": {needs: access.CloseProject, title: "projects.close", label: "projects.name", save: "projects.close",
+	"close": {needs: access.CloseProject, title: translations.ProjectsClose, label: translations.ProjectsName, save: translations.ProjectsClose,
 		keep: func(c changes.Change, _ string, _ projects.Unit) error { return projects.CloseProject(c) }},
 }
 
 // renamingUnit is Add unit's form asked of a unit the project holds: that unit's Rename.
-var renamingUnit = infoAsking{needs: access.EditUnits, title: "projects.renameUnit", label: "projects.unitName", save: "projects.save",
+var renamingUnit = infoAsking{needs: access.EditUnits, title: translations.ProjectsRenameUnit, label: translations.ProjectsUnitName, save: translations.ProjectsSave,
 	keep: func(c changes.Change, typed string, unit projects.Unit) error {
 		return projects.RenameUnit(c, unit.ID, typed)
 	}}
@@ -154,7 +155,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 	if asked.inPlace {
 		saying := said{refusal: refusal}
 		if refusal == "" {
-			saying.notice = "projectInfo.saved"
+			saying.notice = translations.ProjectInfoSaved
 		}
 		draw(w, r, http.StatusOK, projectInfoPage(p, saying))
 		return
@@ -166,9 +167,9 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 func startLine(p page) string {
 	readOnly := ""
 	if p.finished() {
-		readOnly = p.words.Of("projects.readOnly")
+		readOnly = p.words.Of(translations.ProjectsReadOnly)
 	}
-	return parts(p.words.Of("projects.startDate")+" "+dateText(p.project.StartDate.Time), readOnly)
+	return parts(p.words.Of(translations.ProjectsStartDate)+" "+dateText(p.project.StartDate.Time), readOnly)
 }
 
 // typedOr is what a field of More info's forms holds: what was typed, else the name it renames or the location it changes.

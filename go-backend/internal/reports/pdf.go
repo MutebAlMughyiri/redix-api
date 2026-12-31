@@ -107,6 +107,6 @@ func PeriodicFileName(number int64, isPdf bool) string {
 // reportWordsOf is the words the report files read from words, in Arabic.
 func reportWordsOf(words translations.Book) reportWords {
 	says := words.In("ar")
-	return reportWords{expenses: says["reports.pendingExpenses"], revenue: says["reports.pendingRevenue"], partners: says["reports.pendingPartnersEquity"],
-		remaining: says["contracts.remaining"], cost: says["summary.netCost"]}
+	return reportWords{expenses: says[translations.ReportsPendingExpenses], revenue: says[translations.ReportsPendingRevenue], partners: says[translations.ReportsPendingPartnersEquity],
+		remaining: says[translations.ContractsRemaining], cost: says[translations.SummaryNetCost]}
 }

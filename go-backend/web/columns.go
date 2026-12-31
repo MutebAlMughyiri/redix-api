@@ -19,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // columnsShown is the project's Columns as the page shows them (UC-013, redix-api #196 R2, D3): every column in the one order every table and Add
@@ -58,7 +59,7 @@ func kindOf(p page, column structure.Column) string {
 	for _, choice := range column.Choices {
 		names = append(names, choice.Name)
 	}
-	return labelled(said, strings.Join(names, p.words.Of("common.listSeparator")))
+	return labelled(said, strings.Join(names, p.words.Of(translations.CommonListSeparator)))
 }
 
 // columnsOf is the project's Columns, read through the rules the app's routes answer. The error is the database's.
@@ -173,9 +174,9 @@ func (s site) removeQuestion(ctx context.Context, p page, shown columnsShown, co
 	}
 	tables := parts(shown.tables[column.ID]...)
 	if column.Holds.IsValue() {
-		return []string{p.words.Of("columns.removeValues", column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries)), tables}, nil
+		return []string{p.words.Of(translations.ColumnsRemoveValues, column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries)), tables}, nil
 	}
-	return []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries)), tables}, nil
+	return []string{p.words.Of(translations.ColumnsRemoveFact, column.Name, strconv.Itoa(use.Entries)), tables}, nil
 }
 
 // columnNeeds is the permission each of a column's actions asks (redix-api #208 R3).
@@ -287,7 +288,7 @@ func (s site) reorderColumns(w http.ResponseWriter, r *http.Request, p page) {
 // finished project.
 func columnRemoveRefusal(p page, column structure.Column) string {
 	if column.Holds.IsFixed() {
-		return p.words.Of("columns.fixedColumn")
+		return p.words.Of(translations.ColumnsFixedColumn)
 	}
 	return p.refusal(access.DeleteColumns)
 }

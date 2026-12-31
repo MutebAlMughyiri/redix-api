@@ -22,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // The item reports: Expenses and Revenue, their items, and one item's or one contract's report (UC-049, redix-api #171, #148).
@@ -35,10 +36,10 @@ type reportSide struct {
 
 // expensesSide and revenueSide are the item reports' sides, each a tab of its own, opened from Reports.
 var (
-	expensesSide = reportSide{"expenses", "summary.expenses", structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	expensesSide = reportSide{"expenses", translations.SummaryExpenses, structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.Categories, summary.Expenses
 	}}
-	revenueSide = reportSide{"revenue", "summary.revenue", structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	revenueSide = reportSide{"revenue", translations.SummaryRevenue, structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.RevenueCategories, summary.Revenue
 	}}
 )
@@ -164,7 +165,7 @@ func (shown itemReportShown) recordQuery() string {
 func (shown itemReportShown) side() reportSide {
 	switch {
 	case shown.report.BuiltIn == structure.Sales:
-		return reportSide{name: shown.report.BuiltIn.Name(), word: "summary.salesAndProfit"}
+		return reportSide{name: shown.report.BuiltIn.Name(), word: translations.SummarySalesAndProfit}
 	case shown.report.Side == structure.Revenue:
 		return revenueSide
 	case shown.report.Side == structure.PartnersEquity:
@@ -264,9 +265,9 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 func contractLine(p page, table entries.TableReport) string {
 	remaining := ""
 	if !table.HasNoValue {
-		remaining = labelled(p.words.Of("reports.remaining"), money(table.Remaining))
+		remaining = labelled(p.words.Of(translations.ReportsRemaining), money(table.Remaining))
 	}
-	return parts(labelled(p.words.Of("reports.contractValue"), valueOf(p, table)), labelled(p.words.Of("reports.paid"), money(table.Paid)), remaining)
+	return parts(labelled(p.words.Of(translations.ReportsContractValue), valueOf(p, table)), labelled(p.words.Of(translations.ReportsPaid), money(table.Paid)), remaining)
 }
 
 // valueOf is a contract's value, or that it is open; nothing for a table that is no contract's.
@@ -275,7 +276,7 @@ func valueOf(p page, table entries.TableReport) string {
 	case table.Kind != structure.ContractTable:
 		return ""
 	case table.HasNoValue:
-		return p.words.Of("reports.valueNotSet")
+		return p.words.Of(translations.ReportsValueNotSet)
 	}
 	return statement.Money(table.Value)
 }

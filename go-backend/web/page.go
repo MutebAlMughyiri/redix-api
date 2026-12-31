@@ -215,9 +215,9 @@ func (p page) shortcut(key, keys string) string {
 // closeTip is the tip of a tab's close button: Close, and on the tab in front Alt+W too, which closes it from anywhere (findings rows 308, 319).
 func (p page) closeTip(name string) templ.Attributes {
 	if name != p.view.Active {
-		return templ.Attributes{"data-tip": p.words.Of("web.close")}
+		return templ.Attributes{"data-tip": p.words.Of(translations.WebClose)}
 	}
-	return templ.Attributes{"data-tip": p.shortcut("web.close", "Alt+W")}
+	return templ.Attributes{"data-tip": p.shortcut(translations.WebClose, "Alt+W")}
 }
 
 // postedIDs is the ids a reorder posts in their new order, comma separated, leaving out what is no id (findings row 386).

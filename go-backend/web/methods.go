@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // methodsShown is Payment methods as the app's screen shows them (AC-40.1): every method in order, with the accounts it pays from, and the
@@ -44,7 +45,7 @@ func (s methodsShown) paysFromLine(p page, method paymentmethods.PaymentMethod) 
 			names = append(names, account.Name)
 		}
 	}
-	return labelled(p.words.Of("paymentMethods.paysFrom"), strings.Join(names, p.words.Of("common.listSeparator")))
+	return labelled(p.words.Of(translations.PaymentMethodsPaysFrom), strings.Join(names, p.words.Of(translations.CommonListSeparator)))
 }
 
 // methodNeeds is the permission each of a payment method's actions and forms asks (redix-api #208 R3).

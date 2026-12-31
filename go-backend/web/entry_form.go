@@ -28,6 +28,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // entryForm is Add entry as the app's screen offers it (UC-022, redix-api #166): the tables the caller may enter into and the one chosen, the
@@ -58,11 +59,11 @@ type entryForm struct {
 func (f entryForm) title() string {
 	switch {
 	case f.editing.ID == uuid.Nil:
-		return "entries.new"
+		return translations.EntriesNew
 	case f.editing.Status == ledger.Rejected:
-		return "entries.fix"
+		return translations.EntriesFix
 	}
-	return "entries.edit"
+	return translations.EntriesEdit
 }
 
 // tab is the tab the form lives in, which draws it again as it changes: Add entry's, or Change's.
@@ -307,11 +308,11 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 func (f entryForm) whatIsWrong() string {
 	if typed := strings.TrimSpace(f.typed.Get("amount")); typed != "" {
 		if _, isNumber := typedIn(typed); !isNumber {
-			return "expenses.invalidAmount"
+			return translations.ExpensesInvalidAmount
 		}
 	}
 	if f.usesAny && len(f.accounts) == 0 {
-		return "expenses.accountNotOffered"
+		return translations.ExpensesAccountNotOffered
 	}
 	return ""
 }

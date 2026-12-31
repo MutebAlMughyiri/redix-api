@@ -1,8 +1,10 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package translations serves the words the app shows, one language at a time (UC-001).
+// Package translations serves the words the app shows, one language at a time (UC-001), and names each word by a constant of keys.go.
 package translations
+
+//go:generate go run ../../cmd/wordkeys
 
 import (
 	"context"

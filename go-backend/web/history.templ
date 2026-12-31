@@ -3,7 +3,11 @@
 
 package web
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
 
 // historyPerson is a history's choice of the person whose lines it keeps, every one's when none is chosen, as the app's history screens offer it.
 templ historyPerson(p page, shown history) {
@@ -14,7 +18,7 @@ templ historyPerson(p page, shown history) {
 // that there is nothing yet.
 templ historyList(p page, shown history) {
 	if len(shown.rows) == 0 {
-		<p id={ shown.name + ".empty" } class="empty">{ p.words.Of("history.empty") }</p>
+		<p id={ shown.name + ".empty" } class="empty">{ p.words.Of(translations.HistoryEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id={ shown.name + ".table" } class="grid lines">
@@ -45,14 +49,14 @@ templ historyKind(p page, shown history, kinds []string) {
 // projectHistoryPage is «سجل المشروع» as the app's screen shows it: a search, the kind and the person to narrow by, then each line, newest first.
 templ projectHistoryPage(p page, shown history) {
 	<div class="view-head">
-		<h2 id="projectHistory.title">{ p.words.Of("history.projectTitle") }</h2>
+		<h2 id="projectHistory.title">{ p.words.Of(translations.HistoryProjectTitle) }</h2>
 		<span id="projectHistory.actions" class="head-actions">
 			@searchToggle(p, "projectHistory.searchToggle", "/tab/projectHistory")
 		</span>
 	</div>
 	if p.searching {
 		<form id="projectHistory.filters" class="filters" hx-get="/tab/projectHistory" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
-			@searchField(p, "projectHistory", "history.projectTitle", shown.query.Get("text"))
+			@searchField(p, "projectHistory", translations.HistoryProjectTitle, shown.query.Get("text"))
 			@filterPanel(p, "projectHistory.filter", active(shown.kindFilter(p, projectAreas).on(p), shown.personFilter(p).on(p))) {
 				@historyKind(p, shown, projectAreas)
 				@historyPerson(p, shown)
@@ -65,7 +69,7 @@ templ projectHistoryPage(p page, shown history) {
 // myHistoryPage is «سجلي» as the app's screen shows it: a search and the kind to narrow by, then each line of the person's own login.
 templ myHistoryPage(p page, shown history) {
 	<div class="view-head">
-		<h2 id="myHistory.title">{ p.words.Of("history.myTitle") }</h2>
+		<h2 id="myHistory.title">{ p.words.Of(translations.HistoryMyTitle) }</h2>
 		<span id="myHistory.person" class="hint">{ p.me.DisplayName }</span>
 		<span id="myHistory.actions" class="head-actions">
 			@searchToggle(p, "myHistory.searchToggle", "/tab/myHistory")
@@ -73,7 +77,7 @@ templ myHistoryPage(p page, shown history) {
 	</div>
 	if p.searching {
 		<form id="myHistory.filters" class="filters" hx-get="/tab/myHistory" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
-			@searchField(p, "myHistory", "history.myTitle", shown.query.Get("text"))
+			@searchField(p, "myHistory", translations.HistoryMyTitle, shown.query.Get("text"))
 			@filterPanel(p, "myHistory.filter", active(shown.kindFilter(p, loginAreas).on(p))) {
 				@historyKind(p, shown, loginAreas)
 			}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -22,7 +23,7 @@ const (
 // yes is how a workbook writes on: «نعم», as a toggle that is on; off is empty.
 func (says arabic) yes(on bool) string {
 	if on {
-		return says["toggle.on"]
+		return says[translations.ToggleOn]
 	}
 	return ""
 }

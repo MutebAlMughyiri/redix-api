@@ -12,6 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // home is the project's home in the content area (UC-049, redix-api #165), in the owner's order (28 Dec 2026, redix-api #229): the project's name
@@ -34,34 +35,34 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 			<section id="summary.card" class="card summary">
 				if p.waitsForMe(summary) {
 					<div id="summary.pending" class="pending">
-						<strong id="summary.pendingCount">{ p.words.Of("summary.pending", strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
+						<strong id="summary.pendingCount">{ p.words.Of(translations.SummaryPending, strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
 						if summary.Waiting.ExpensesCount > 0 {
-							<small id="summary.pendingExpenses">{ labelled(counted(p.words.Of("reports.pendingExpenses"), summary.Waiting.ExpensesCount), money(summary.Waiting.ExpensesAmount)) }</small>
+							<small id="summary.pendingExpenses">{ labelled(counted(p.words.Of(translations.ReportsPendingExpenses), summary.Waiting.ExpensesCount), money(summary.Waiting.ExpensesAmount)) }</small>
 						}
 						if summary.Waiting.RevenueCount > 0 {
-							<small id="summary.pendingRevenue">{ labelled(counted(p.words.Of("reports.pendingRevenue"), summary.Waiting.RevenueCount), money(summary.Waiting.RevenueAmount)) }</small>
+							<small id="summary.pendingRevenue">{ labelled(counted(p.words.Of(translations.ReportsPendingRevenue), summary.Waiting.RevenueCount), money(summary.Waiting.RevenueAmount)) }</small>
 						}
 						if summary.Waiting.PartnersCount > 0 {
-							<small id="summary.pendingPartners">{ labelled(counted(p.words.Of("reports.pendingPartnersEquity"), summary.Waiting.PartnersCount), money(summary.Waiting.PartnersAmount)) }</small>
+							<small id="summary.pendingPartners">{ labelled(counted(p.words.Of(translations.ReportsPendingPartnersEquity), summary.Waiting.PartnersCount), money(summary.Waiting.PartnersAmount)) }</small>
 						}
 					</div>
 				}
 				if p.lacking(access.SeeSummary) != "" {
 					<p id="summary.refused" class="hint">{ p.lacking(access.SeeSummary) }</p>
 				} else {
-					<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
+					<span id="summary.surplus.label" class="label">{ p.words.Of(translations.SummarySurplus) }</span>
 					<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
-					<span id="summary.completion" class="label">{ labelled(p.words.Of("summary.completion"), summary.CompletionPercent.Grouped()+"%") }</span>
+					<span id="summary.completion" class="label">{ labelled(p.words.Of(translations.SummaryCompletion), summary.CompletionPercent.Grouped()+"%") }</span>
 					<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
 					if summary.WasReconciled {
-						<span id="summary.difference" class="label">{ labelled(p.words.Of("summary.difference"), money(summary.ReconciliationDifference)) }</span>
+						<span id="summary.difference" class="label">{ labelled(p.words.Of(translations.SummaryDifference), money(summary.ReconciliationDifference)) }</span>
 					}
 				}
 			</section>
 			if p.lacking(access.SeeSummary) == "" {
 				@opensTab(p, "capital", "summary.capital") {
 					<section id="summary.capital.card" class="card amount-card">
-						<span id="summary.capital.label" class="label">{ p.words.Of("items.capital") }</span>
+						<span id="summary.capital.label" class="label">{ p.words.Of(translations.ItemsCapital) }</span>
 						<b id="summary.capital">{ money(summary.Capital) } @riyal(p, "summary.capital.riyal")</b>
 					</section>
 				}
@@ -75,7 +76,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 			}
 			for _, account := range custody {
 				<section id={ "home.custody." + account.ID.String() } class="card amount-card">
-					<span id={ "home.custodyName." + account.ID.String() } class="label">{ parts(p.words.Of("accounts.myCustody"), account.Name) }</span>
+					<span id={ "home.custodyName." + account.ID.String() } class="label">{ parts(p.words.Of(translations.AccountsMyCustody), account.Name) }</span>
 					<b id={ "home.custodyBalance." + account.ID.String() }>{ money(account.Balance) } @riyal(p, "home.custodyBalance."+account.ID.String()+".riyal")</b>
 				</section>
 			}
@@ -145,12 +146,12 @@ templ opensTab(p page, tab, id string) {
 // home's one, «التكلفة (المصروفات - الإيرادات)» (G18) - the profit - the sales less the net cost - its percent of the net cost, and the distributions, each as the API works it out (BR-07).
 templ salesAndProfit(p page, summary reports.Summary) {
 	<section id="summary.sales.card" class="card summary">
-		<span id="summary.sales.label" class="label">{ p.words.Of("summary.salesAndProfit") }</span>
+		<span id="summary.sales.label" class="label">{ p.words.Of(translations.SummarySalesAndProfit) }</span>
 		<ul id="summary.sales.lines" class="shares">
 			@salesLink(p, "sales", money(summary.Sales))
-			@salesLine(p, "netCost", "summary.netCost", money(summary.NetCost))
-			@salesLine(p, "netProfit", "summary.netProfit", money(summary.NetProfit))
-			@salesLine(p, "profitPercent", "summary.profitPercent", statement.SharePercent(summary.ProfitPercent))
+			@salesLine(p, "netCost", translations.SummaryNetCost, money(summary.NetCost))
+			@salesLine(p, "netProfit", translations.SummaryNetProfit, money(summary.NetProfit))
+			@salesLine(p, "profitPercent", translations.SummaryProfitPercent, statement.SharePercent(summary.ProfitPercent))
 			@salesLink(p, "distributions", money(summary.Distributions))
 		</ul>
 	</section>
@@ -190,10 +191,10 @@ templ categoryShare(category reports.CategoryTotal, total fixed.Number) {
 
 // projectList is the caller's projects while they choose one, as the app lands on its list (redix-api #165); one they may not open stands gray.
 templ projectList(p page) {
-	<div class="view-head"><h2 id="projects.title">{ p.words.Of("projects.choose") }</h2></div>
-	<p id="projects.hint" class="hint">{ p.words.Of("projects.chooseHint") }</p>
+	<div class="view-head"><h2 id="projects.title">{ p.words.Of(translations.ProjectsChoose) }</h2></div>
+	<p id="projects.hint" class="hint">{ p.words.Of(translations.ProjectsChooseHint) }</p>
 	if len(p.projects) == 0 {
-		<p id="projects.empty" class="empty">{ p.words.Of("projects.empty") }</p>
+		<p id="projects.empty" class="empty">{ p.words.Of(translations.ProjectsEmpty) }</p>
 	}
 	<div class="cards">
 		for _, project := range p.projects {
@@ -205,7 +206,7 @@ templ projectList(p page) {
 // projectMenu is the top bar's list of the caller's projects, each with its star, the default one filled (AC-37.1); notice says what a star just
 // did. A star answers this list in place, so it stays open.
 templ projectMenu(p page, notice string) {
-	<h4 id="web.projects.title">{ p.words.Of("projects.choose") }</h4>
+	<h4 id="web.projects.title">{ p.words.Of(translations.ProjectsChoose) }</h4>
 	if notice != "" {
 		<p id="web.projects.notice" class="notice" role="status">{ notice }</p>
 	}
@@ -217,8 +218,8 @@ templ projectMenu(p page, notice string) {
 					id={ "projects.star." + project.ID.String() }
 					class="star"
 					type="button"
-					title={ p.words.Of("projects.defaultProject") }
-					aria-label={ p.words.Of("projects.defaultProject") }
+					title={ p.words.Of(translations.ProjectsDefaultProject) }
+					aria-label={ p.words.Of(translations.ProjectsDefaultProject) }
 					aria-pressed={ strconv.FormatBool(project.ID == p.defaultProject) }
 					hx-post={ "/project/" + project.ID.String() + "/default" }
 					hx-target="[id='web.projects']"
@@ -234,8 +235,8 @@ templ projectMenu(p page, notice string) {
 		</div>
 	}
 	@myJoinRequests(p)
-	<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject" hx-target="[id='web.content']">{ p.words.Of("projects.new") }</a>
-	<a id="projects.join" class="menu-link" href="#" hx-get="/tab/joinProject" hx-target="[id='web.content']">{ p.words.Of("projects.join") }</a>
+	<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject" hx-target="[id='web.content']">{ p.words.Of(translations.ProjectsNew) }</a>
+	<a id="projects.join" class="menu-link" href="#" hx-get="/tab/joinProject" hx-target="[id='web.content']">{ p.words.Of(translations.ProjectsJoin) }</a>
 }
 
 // projectMenuBeside is the project menu carried out of band beside an answer that changed the projects it lists.
@@ -259,7 +260,7 @@ templ projectChoice(p page, project projects.View, idPrefix string) {
 	>
 		<span id={ idPrefix + project.ID.String() + ".name" }>{ project.Name }</span>
 		if project.IsInactive {
-			<small id={ idPrefix + project.ID.String() + ".inactive" }>{ p.words.Of("projects.inactive") }</small>
+			<small id={ idPrefix + project.ID.String() + ".inactive" }>{ p.words.Of(translations.ProjectsInactive) }</small>
 		}
 		<span id={ idPrefix + project.ID.String() + ".status" } class={ "state", project.Status.Name() }>{ p.words.Of(statusWord(project.Status)) }</span>
 	</button>
@@ -271,5 +272,5 @@ templ projectChoice(p page, project projects.View, idPrefix string) {
 // (the owner, 24 Nov 2026, findings row 392); id names this
 // one.
 templ riyal(p page, id string) {
-	<span id={ id } class="riyal" role="img" aria-label={ p.words.Of("accounts.riyal") }>{ "\u20C1" }</span>
+	<span id={ id } class="riyal" role="img" aria-label={ p.words.Of(translations.AccountsRiyal) }>{ "\u20C1" }</span>
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -58,7 +59,7 @@ func (s site) vatShownOf(r *http.Request, p page, query url.Values) (vatShown, e
 	vat, err := reports.VatOf(changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID}, query)
 	shown := vatShown{vat: vat}
 	if errors.As(err, new(changes.Refusal)) {
-		shown.refusal = p.words.Of("reports.invalidPeriod")
+		shown.refusal = p.words.Of(translations.ReportsInvalidPeriod)
 		return shown, nil
 	}
 	if err != nil {
@@ -66,7 +67,7 @@ func (s site) vatShownOf(r *http.Request, p page, query url.Values) (vatShown, e
 	}
 	missing, err := reports.EntryMissingAFile(shown.vat, s.AttachmentsFolder)
 	if missing != 0 {
-		shown.filesRefusal = p.words.Of("vat.attachmentMissing", strconv.FormatInt(missing, 10))
+		shown.filesRefusal = p.words.Of(translations.VatAttachmentMissing, strconv.FormatInt(missing, 10))
 	}
 	return shown, err
 }
@@ -116,7 +117,7 @@ func (shown vatShown) fileReason(p page) string {
 	if reason := cmp.Or(p.wholeLacking(access.DownloadVatStatement), shown.refusal); reason != "" || len(shown.vat.Expenses) > 0 {
 		return reason
 	}
-	return p.words.Of("vat.empty")
+	return p.words.Of(translations.VatEmpty)
 }
 
 // filesReason is why the files of the statement shown may not be taken as one ZIP: fileReason's, then a file not kept.

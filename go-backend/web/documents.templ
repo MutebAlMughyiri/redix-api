@@ -8,6 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // documentsList is Documents as the app's screen shows them (UC-064): Add document, gray for whoever may not add documents or in a finished
@@ -15,19 +16,19 @@ import (
 // heading.
 templ documentsList(p page, shown documentsShown) {
 	<div class="view-head">
-		<h2 id="documents.title">{ p.words.Of("documents.title") }</h2>
+		<h2 id="documents.title">{ p.words.Of(translations.DocumentsTitle) }</h2>
 		<span id="documents.actions" class="head-actions">
 			@searchToggle(p, "documents.searchToggle", "/tab/documents")
-			<button id="documents.add" class="primary small" type="button" { gray(p.refusal(access.AddDocuments))... } hx-get="/details/document/new" hx-target="[id='web.details']">{ p.words.Of("documents.add") }</button>
+			<button id="documents.add" class="primary small" type="button" { gray(p.refusal(access.AddDocuments))... } hx-get="/details/document/new" hx-target="[id='web.details']">{ p.words.Of(translations.DocumentsAdd) }</button>
 		</span>
 	</div>
 	if p.searching {
 		<form id="documents.filters" class="filters" hx-get="/tab/documents" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			@searchField(p, "documents", "documents.title", shown.text)
+			@searchField(p, "documents", translations.DocumentsTitle, shown.text)
 		</form>
 	}
 	if len(shown.page) == 0 {
-		<p id="documents.empty" class="empty">{ p.words.Of("documents.none") }</p>
+		<p id="documents.empty" class="empty">{ p.words.Of(translations.DocumentsNone) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="documents.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
@@ -67,21 +68,21 @@ templ documentRows(p page, shown documentsShown) {
 // app's swipe asks it, gray with its reason without DeleteDocuments (redix-api #208 R1).
 templ documentPanel(p page, shown documentsShown, document documents.View, said said) {
 	@panelHead(p, "document", document.Name) {
-		<a id="document.download" class="quiet-button" href={ templ.SafeURL(p.attachmentAddress(document.AttachmentID.String())) } download={ document.FileName }>{ p.words.Of("documents.download") }</a>
-		<button id="document.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteDocuments))... } hx-get={ "/details/document/" + document.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+		<a id="document.download" class="quiet-button" href={ templ.SafeURL(p.attachmentAddress(document.AttachmentID.String())) } download={ document.FileName }>{ p.words.Of(translations.DocumentsDownload) }</a>
+		<button id="document.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteDocuments))... } hx-get={ "/details/document/" + document.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of(translations.SwipeRemove) }</button>
 	}
 	if document.Group != "" {
-		<p id="document.group" class="hint">{ labelled(p.words.Of("documents.group"), document.Group) }</p>
+		<p id="document.group" class="hint">{ labelled(p.words.Of(translations.DocumentsGroup), document.Group) }</p>
 	}
 	<p id="document.file" class="hint">{ shown.fileLine(document) }</p>
 	@fileShown("document", p.attachmentAddress(document.AttachmentID.String()), document.Name, document.ContentType, "details-picture")
 	@panelSaid(p, "document", said)
 	if said.asking == "remove" && p.refusal(access.DeleteDocuments) == "" {
 		<form id="document.removeForm" class="details-form" hx-post={ "/document/" + document.ID.String() + "/remove" } hx-target="[id='web.details']">
-			<p id="document.removeQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
+			<p id="document.removeQuestion" class="section-title">{ p.words.Of(translations.SwipeQuestion) }</p>
 			<span id="document.removeActions" class="details-actions">
-				<button id="document.removeConfirm" class="primary small" type="submit">{ p.words.Of("swipe.remove") }</button>
-				<button id="document.removeCancel" class="quiet-button" type="button" hx-get={ "/details/document/" + document.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
+				<button id="document.removeConfirm" class="primary small" type="submit">{ p.words.Of(translations.SwipeRemove) }</button>
+				<button id="document.removeCancel" class="quiet-button" type="button" hx-get={ "/details/document/" + document.ID.String() } hx-target="[id='web.details']">{ p.words.Of(translations.CommonCancel) }</button>
 			</span>
 		</form>
 	}
@@ -90,15 +91,15 @@ templ documentPanel(p page, shown documentsShown, document documents.View, said 
 // documentForm is Add document in the details panel, as the app's dialog asks it: the name, the group with the groups already kept to choose
 // from, and the file; why it could not be kept.
 templ documentForm(p page, shown documentsShown, name, group, refusal string) {
-	@panelHead(p, "documentForm", p.words.Of("documents.add"))
+	@panelHead(p, "documentForm", p.words.Of(translations.DocumentsAdd))
 	<form id="documentForm.form" class="details-form" hx-post="/document/new/add" hx-encoding="multipart/form-data" hx-target="[id='web.details']">
 		<div class="field">
-			<label id="documentForm.name.label" for="documentForm.name">{ p.words.Of("documents.name") }</label>
+			<label id="documentForm.name.label" for="documentForm.name">{ p.words.Of(translations.DocumentsName) }</label>
 			<input id="documentForm.name" name="name" required maxlength={ strconv.Itoa(documents.NameMaxLength) } value={ name } autofocus/>
 		</div>
 		<div class="field">
-			<label id="documentForm.group.label" for="documentForm.group">{ p.words.Of("documents.group") }</label>
-			<input id="documentForm.group" name="group" list="documentForm.groups" maxlength={ strconv.Itoa(documents.GroupMaxLength) } value={ group } placeholder={ p.words.Of("documents.groupHint") }/>
+			<label id="documentForm.group.label" for="documentForm.group">{ p.words.Of(translations.DocumentsGroup) }</label>
+			<input id="documentForm.group" name="group" list="documentForm.groups" maxlength={ strconv.Itoa(documents.GroupMaxLength) } value={ group } placeholder={ p.words.Of(translations.DocumentsGroupHint) }/>
 			<datalist id="documentForm.groups">
 				for at, kept := range shown.groups() {
 					<option id={ "documentForm.groupOption." + strconv.Itoa(at) } value={ kept }></option>
@@ -106,13 +107,13 @@ templ documentForm(p page, shown documentsShown, name, group, refusal string) {
 			</datalist>
 		</div>
 		<div class="field">
-			<label id="documentForm.file.label" for="documentForm.file">{ p.words.Of("documents.file") }</label>
+			<label id="documentForm.file.label" for="documentForm.file">{ p.words.Of(translations.DocumentsFile) }</label>
 			<input id="documentForm.file" name="file" type="file" required/>
-			<small id="documentForm.fileHint" class="hint">{ p.words.Of("documents.fileHint") }</small>
+			<small id="documentForm.fileHint" class="hint">{ p.words.Of(translations.DocumentsFileHint) }</small>
 		</div>
 		@refusalLine(p, "documentForm.refusal", refusal)
 		<span id="documentForm.actions" class="details-actions">
-			<button id="documentForm.save" class="primary small" type="submit">{ p.words.Of("documents.save") }</button>
+			<button id="documentForm.save" class="primary small" type="submit">{ p.words.Of(translations.DocumentsSave) }</button>
 		</span>
 	</form>
 }

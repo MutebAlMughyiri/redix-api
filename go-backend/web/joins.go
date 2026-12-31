@@ -13,6 +13,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
@@ -27,9 +28,9 @@ const projectIDPattern = `\s*[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 
 // joinRequestText is a join request as the person's project menu says it (D4): waiting, or rejected and why, over the UUID they typed.
 func joinRequestText(p page, request users.JoinRequestView) string {
-	stands := p.words.Of("projects.joinWaiting")
+	stands := p.words.Of(translations.ProjectsJoinWaiting)
 	if !request.IsWaiting() {
-		stands = p.words.Of("projects.joinRejected", request.RejectionReason)
+		stands = p.words.Of(translations.ProjectsJoinRejected, request.RejectionReason)
 	}
 	return stands + "\n" + request.ProjectID.String()
 }
@@ -37,9 +38,9 @@ func joinRequestText(p page, request users.JoinRequestView) string {
 // joinRemoval is how a join request is taken back, by its id's end and its word: Withdraw while it waits, Dismiss once rejected (D4).
 func joinRemoval(request users.JoinRequestView) (string, string) {
 	if request.IsWaiting() {
-		return "withdraw", "projects.joinWithdraw"
+		return "withdraw", translations.ProjectsJoinWithdraw
 	}
-	return "dismiss", "projects.joinDismiss"
+	return "dismiss", translations.ProjectsJoinDismiss
 }
 
 // joinTab is Access existing project in its tab (R1, R3), from the project menu beside Register new project.
@@ -65,7 +66,7 @@ func (s site) askToJoin(w http.ResponseWriter, r *http.Request, p page) {
 	case refusal != "":
 		draw(w, r, http.StatusOK, joinProjectPage(p, typed, refusal))
 	default:
-		p.notice = p.words.Of("joinProject.sent")
+		p.notice = p.words.Of(translations.JoinProjectSent)
 		draw(w, r, http.StatusOK, joinProjectPage(p, "", ""), projectMenuBeside(p))
 	}
 }
@@ -208,7 +209,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, joinRequestPage(p, shown))
 	default:
 		s.turnFrom(w, r, p, func(v view) view { return v.closing("joinRequest").opening("joinRequests") },
-			said{notice: "joinRequest.approved", values: []string{shown.joiner.DisplayName}})
+			said{notice: translations.JoinRequestApproved, values: []string{shown.joiner.DisplayName}})
 	}
 }
 
@@ -239,6 +240,6 @@ func (s site) rejectJoin(w http.ResponseWriter, r *http.Request, p page) {
 	default:
 		w.Header().Set("HX-Retarget", "[id='web.content']")
 		s.turnFrom(w, r, p, func(v view) view { return v.closing("joinRequest").opening("joinRequests") },
-			said{notice: "joinRequest.rejected", values: []string{shown.joiner.DisplayName}})
+			said{notice: translations.JoinRequestRejected, values: []string{shown.joiner.DisplayName}})
 	}
 }

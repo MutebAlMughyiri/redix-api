@@ -18,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // entryFigures is a contract payment's figures as the form now stands: the contract's value, what is paid, what remains after this payment, what
@@ -178,12 +179,12 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 		form.editing = row
 		form.typed.Set("lastChange", strconv.FormatInt(lastChange, 10))
 	}
-	form.said = said{notice: "expenses.saved"}
+	form.said = said{notice: translations.ExpensesSaved}
 	if send {
-		form.said.notice = "expenses.sent"
+		form.said.notice = translations.ExpensesSent
 	}
 	if overrun {
-		form.said.notice = "contractorPayments.savedOverrun"
+		form.said.notice = translations.ContractorPaymentsSavedOverrun
 	}
 	draw(w, r, http.StatusOK, addEntry(p, form), panelBeside(p, row))
 }

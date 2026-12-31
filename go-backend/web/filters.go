@@ -6,6 +6,8 @@ package web
 import (
 	"strconv"
 	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // filtersTrigger is when a filter bar draws its list again: once the «تصفية» panel closes, whatever was chosen in it, so a tick never draws the
@@ -50,7 +52,7 @@ func (f filter) summary(p page) string {
 		}
 	}
 	if len(chosen) > 2 {
-		return p.words.Of("filters.chosenCount", strconv.Itoa(len(chosen)))
+		return p.words.Of(translations.FiltersChosenCount, strconv.Itoa(len(chosen)))
 	}
 	return parts(chosen...)
 }
@@ -72,11 +74,11 @@ func anchored(property, id string) string {
 func periodSummary(p page, from, to string) string {
 	switch {
 	case from != "" && to != "":
-		return p.words.Of("history.fromTo", typedDateText(from), typedDateText(to))
+		return p.words.Of(translations.HistoryFromTo, typedDateText(from), typedDateText(to))
 	case from != "":
-		return p.words.Of("filters.since", typedDateText(from))
+		return p.words.Of(translations.FiltersSince, typedDateText(from))
 	case to != "":
-		return p.words.Of("filters.until", typedDateText(to))
+		return p.words.Of(translations.FiltersUntil, typedDateText(to))
 	}
 	return ""
 }

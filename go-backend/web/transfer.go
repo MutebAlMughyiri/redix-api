@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Transfer: moving money between two of the project's accounts (UC-040, redix-api #148).
@@ -25,7 +26,7 @@ func (p page) transferRefusal(shown accountsShown) string {
 	if refusal := p.refusal(access.TransferMoney); refusal != "" || len(shown.active()) > 1 {
 		return refusal
 	}
-	return p.words.Of("transfers.needsTwoAccounts")
+	return p.words.Of(translations.TransfersNeedsTwoAccounts)
 }
 
 // transferTyped is Transfer's form as typed: the transfer's id, made when the form is first drawn so a second press lands once (findings row

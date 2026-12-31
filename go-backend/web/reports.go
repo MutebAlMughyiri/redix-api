@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/a-h/templ"
 )
 
@@ -37,9 +38,9 @@ func (s reportsShown) waitingCount() string {
 func (s reportsShown) balancesLine(p page) string {
 	latest := s.next.Reconciliation
 	if latest.At.IsZero() {
-		return p.words.Of("reconciliations.never")
+		return p.words.Of(translations.ReconciliationsNever)
 	}
-	return p.words.Of("reports.issueBalances", dayText(latest.At, s.location), money(latest.ActualTotal), money(latest.Difference))
+	return p.words.Of(translations.ReportsIssueBalances, dayText(latest.At, s.location), money(latest.ActualTotal), money(latest.Difference))
 }
 
 // reportsOf is Reports for p's caller with the page of the reports issued query asks, through the rules the app's routes answer (reports.Issued,
@@ -93,7 +94,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown := said{refusal: refusal}
 	if refusal == "" {
-		shown.notice = "reports.issued"
+		shown.notice = translations.ReportsIssued
 	}
 	listed, err := s.reportsOf(r.Context(), p, shown, nil)
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // menuItem is an item of the side menu: its tab's name and its title's word.
@@ -37,7 +38,7 @@ func (p page) itemRefusal(item menuItem) string {
 	if refusal := p.tabRefusal(item.name); refusal != "" || item.built() {
 		return refusal
 	}
-	return p.words.Of("common.nextRelease")
+	return p.words.Of(translations.CommonNextRelease)
 }
 
 // dailyMenu are the side menu's items used every day, and foldedMenu those used now and then, folded under More until it is opened (the owner,
@@ -48,15 +49,15 @@ func (p page) itemRefusal(item menuItem) string {
 // the app and here (the owner, 8 Dec 2026).
 var (
 	dailyMenu = []menuItem{
-		{"home", "web.home"}, {"entries", "entries.title"}, {"approvals", "approvals.title"}, {"accounts", "accounts.title"},
-		{"suppliers", "suppliers.title"}, {"contracts", "contracts.title"}, {"reports", "reports.title"}, {"expenses", "summary.expenses"},
-		{"revenue", "summary.revenue"}, {"capital", "items.capital"}, {"distributions", "items.distributions"}, {"sales", "items.sales"},
-		{"projectHistory", "history.projectTitle"}, {"users", "users.title"},
+		{"home", translations.WebHome}, {"entries", translations.EntriesTitle}, {"approvals", translations.ApprovalsTitle}, {"accounts", translations.AccountsTitle},
+		{"suppliers", translations.SuppliersTitle}, {"contracts", translations.ContractsTitle}, {"reports", translations.ReportsTitle}, {"expenses", translations.SummaryExpenses},
+		{"revenue", translations.SummaryRevenue}, {"capital", translations.ItemsCapital}, {"distributions", translations.ItemsDistributions}, {"sales", translations.ItemsSales},
+		{"projectHistory", translations.HistoryProjectTitle}, {"users", translations.UsersTitle},
 	}
 	foldedMenu = []menuItem{
-		{"requests", "permissionRequests.listTitle"}, {"joinRequests", "joinRequests.title"}, {"items", "categories.items"}, {"columns", "columns.title"},
-		{"paymentMethods", "paymentMethods.title"}, {"projectInfo", "projectInfo.title"},
-		{"myPermissions", "permissions.mine"}, {"documents", "documents.title"}, {"vat", "vat.title"},
+		{"requests", translations.PermissionRequestsListTitle}, {"joinRequests", translations.JoinRequestsTitle}, {"items", translations.CategoriesItems}, {"columns", translations.ColumnsTitle},
+		{"paymentMethods", translations.PaymentMethodsTitle}, {"projectInfo", translations.ProjectInfoTitle},
+		{"myPermissions", translations.PermissionsMine}, {"documents", translations.DocumentsTitle}, {"vat", translations.VatTitle},
 	}
 	sideMenu = slices.Concat(dailyMenu, foldedMenu)
 )
@@ -100,7 +101,7 @@ func (p page) tabRefusal(name string) string {
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); Notifications, from
 // the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321); Import a file and Retrieve, from More info
 // (the owner, 8 Dec 2026); Access existing project, from the project menu, and a join request, from Join requests (redix-api #202).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}, {"loadFile", "projects.importFile"}, {"retrieve", "projects.retrieve"}, {"joinProject", "projects.join"}, {"joinRequest", "joinRequest.title"}}
+var pageTabs = []menuItem{{"addEntry", translations.EntriesNew}, {"changeEntry", translations.EntriesEdit}, {"approvalHistory", translations.ApprovalsHistory}, {"registerProject", translations.ProjectsNew}, {"reconcile", translations.ReconciliationsEnterTitle}, {"accountHistory", translations.AccountsHistory}, {"itemReport", translations.ContractsItem}, {"periodicReport", translations.ReportsPeriodic}, {"myHistory", translations.HistoryMyTitle}, {"newUser", translations.UsersNew}, {"userPermissions", translations.PermissionsTitle}, {"permissionRequest", translations.PermissionRequestsTitle}, {"notifications", translations.NotificationsTitle}, {"registered", translations.RegisteredTitle}, {"loadFile", translations.ProjectsImportFile}, {"retrieve", translations.ProjectsRetrieve}, {"joinProject", translations.ProjectsJoin}, {"joinRequest", translations.JoinRequestTitle}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
