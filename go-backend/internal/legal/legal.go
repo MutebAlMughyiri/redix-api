@@ -19,14 +19,6 @@ var privacy []byte
 //go:embed terms.html
 var terms []byte
 
-// Map routes GET /privacy and GET /terms, open with no session.
-func Map(router *web.Router) {
-	// The privacy policy, open to anyone.
-	router.Handle("GET", "/privacy", Privacy())
-	// The terms of use, open to anyone.
-	router.Handle("GET", "/terms", Terms())
-}
-
 // Privacy answers the privacy policy as GET /privacy does, for the web, which serves the same one copy (redix-api #175).
 func Privacy() http.HandlerFunc { return web.Served("text/html; charset=utf-8", privacy) }
 
