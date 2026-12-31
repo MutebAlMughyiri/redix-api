@@ -60,8 +60,11 @@ func (p page) addEntryOn(c changes.Change, scope entryScope) (entryButton, error
 	if len(scope.within(lines)) > 0 {
 		return entryButton{address: "/tab/addEntry?" + scope.values().Encode()}, err
 	}
-	side, _ := structure.SideNamed(scope.side)
-	return entryButton{refusal: cmp.Or(p.lacking(entries.RecordedOn(side)), p.words.Of(translations.CategoriesDisabled))}, err
+	refusal := p.lacking(entries.RecordedOn(structure.Expenses))
+	for _, side := range scope.sides {
+		refusal = p.lacking(entries.RecordedOn(side))
+	}
+	return entryButton{refusal: cmp.Or(refusal, p.words.Of(translations.CategoriesDisabled))}, err
 }
 
 // waitsForMe says whether the summary shows what waits for p's caller's approval: something waits, and they may approve it, as the app's

@@ -76,7 +76,7 @@ func (s site) itemReportsIn(side reportSide, r *http.Request, p page) (templ.Com
 	shown := itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}
 	if err == nil {
 		c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access, Language: p.caller.Language}
-		shown.addEntry, err = p.addEntryOn(c, entryScope{side: side.side.Name()})
+		shown.addEntry, err = p.addEntryOn(c, entryScope{sides: []structure.Side{side.side}})
 	}
 	return itemReportsPage(p, shown), err
 }
@@ -148,7 +148,7 @@ func (shown itemReportShown) table() (entries.TableReport, bool) {
 // scope is the tables the page's «إضافة قيد» keeps Add entry to: the one it shows alone, or every one of its item's, one holding nothing yet
 // included, which the report leaves out (redix-api #228).
 func (shown itemReportShown) scope() entryScope {
-	scope := entryScope{side: shown.report.Side.Name(), item: shown.report.ItemID}
+	scope := entryScope{sides: []structure.Side{shown.report.Side}, item: shown.report.ItemID}
 	if table, one := shown.table(); one {
 		scope.table = table.ID
 	}

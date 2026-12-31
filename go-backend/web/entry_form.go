@@ -109,15 +109,20 @@ func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":"
 // item's, which its own page keeps (#229 G14); its item's; or the one table it shows, carried in the query and the form as scope.side, scope.item and scope.table. A scope naming none keeps every table, as
 // the home's and Entries' Add entry does.
 type entryScope struct {
-	side        string
+	// sides is the side it keeps, none for a scope naming none.
+	sides       []structure.Side
 	item, table uuid.UUID
 }
 
-// scopeOf is the scope typed carries.
+// scopeOf is the scope typed carries, a side it does not name none.
 func scopeOf(typed url.Values) entryScope {
 	item, _ := uuid.Parse(typed.Get("scope.item"))
 	table, _ := uuid.Parse(typed.Get("scope.table"))
-	return entryScope{side: typed.Get("scope.side"), item: item, table: table}
+	scope := entryScope{item: item, table: table}
+	if side, named := structure.SideNamed(typed.Get("scope.side")); named {
+		scope.sides = []structure.Side{side}
+	}
+	return scope
 }
 
 // holds says whether the scope keeps the table of item: an item's scope that item's, the one table it names or any; a side's the side's items
@@ -126,7 +131,7 @@ func (s entryScope) holds(item entries.OfferedItem, table entries.OfferedTable) 
 	if s.item != uuid.Nil {
 		return s.item == item.ID && (s.table == uuid.Nil || s.table == table.ID)
 	}
-	return s.side == "" || (s.side == item.Side.Name() && item.BuiltIn == structure.NotBuiltIn)
+	return len(s.sides) == 0 || (slices.Contains(s.sides, item.Side) && item.BuiltIn == structure.NotBuiltIn)
 }
 
 // within is lines holding only the tables the scope keeps, an item or a line left with none taken out.
@@ -149,7 +154,10 @@ func (s entryScope) within(lines []entries.OfferedLine) []entries.OfferedLine {
 
 // values is the scope as Add entry's address carries it.
 func (s entryScope) values() url.Values {
-	values := url.Values{"scope.side": {s.side}}
+	values := url.Values{"scope.side": {""}}
+	for _, side := range s.sides {
+		values.Set("scope.side", side.Name())
+	}
 	if s.item != uuid.Nil {
 		values.Set("scope.item", s.item.String())
 	}
