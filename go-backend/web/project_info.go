@@ -93,7 +93,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(projectInfoNeeds(asking, unitFound)) {
-		forbidden(w)
+		s.forbidden(w, r, p, projectInfoNeeds(asking, unitFound))
 		return
 	}
 	typed := r.PostFormValue("value")

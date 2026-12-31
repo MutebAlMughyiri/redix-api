@@ -248,7 +248,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(contractNeeds[action]) {
-		forbidden(w)
+		s.forbidden(w, r, p, contractNeeds[action])
 		return
 	}
 	shown, err := s.contractsOf(r.Context(), p, nil)

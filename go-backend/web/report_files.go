@@ -22,7 +22,7 @@ import (
 // periodicFile hands the periodic report the path numbers as a PDF or a workbook, through the rules the app's routes answer
 // (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without SeeReports or DownloadReports; 404 for a number not issued.
 func (s site) periodicFile(w http.ResponseWriter, r *http.Request, p page) {
-	if !filing(w, r, p, access.SeeReports) {
+	if !s.filing(w, r, p, access.SeeReports) {
 		return
 	}
 	number, _ := strconv.ParseInt(r.PathValue("number"), 10, 64)
@@ -55,7 +55,7 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	if !filing(w, r, p, kind.see) {
+	if !s.filing(w, r, p, kind.see) {
 		return
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
@@ -90,14 +90,16 @@ var reportsOfKind = map[string]reportKind{"item": {entries.ItemReportIn, access.
 
 // filing says whether p's caller may take a report file, holding see, the permission that sees the report, and downloading reports (findings
 // row 527); false once it has answered 404 outside a project or for a format there is none of, or 403.
-func filing(w http.ResponseWriter, r *http.Request, p page, see access.Permission) bool {
+func (s site) filing(w http.ResponseWriter, r *http.Request, p page, see access.Permission) bool {
 	if format := r.PathValue("format"); !p.inProject() || (format != "pdf" && format != "xlsx") {
 		http.NotFound(w, r)
 		return false
 	}
-	if !p.may(see) || !p.may(access.DownloadReports) {
-		forbidden(w)
-		return false
+	for _, needs := range []access.Permission{see, access.DownloadReports} {
+		if !p.may(needs) {
+			s.forbidden(w, r, p, needs)
+			return false
+		}
 	}
 	return true
 }

@@ -130,7 +130,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(userNeeds[action]) {
-		forbidden(w)
+		s.forbidden(w, r, p, userNeeds[action])
 		return
 	}
 	shown, err := s.usersOf(r.Context(), p, "")

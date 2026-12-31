@@ -96,7 +96,7 @@ func (s site) approvalsNext(r *http.Request, p page) (templ.Component, error) {
 // project approves nothing (AC-04.1).
 func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 	if p.refusal(access.ApproveEntries) != "" {
-		forbidden(w)
+		s.forbidden(w, r, p, access.ApproveEntries)
 		return
 	}
 	var ticked []uuid.UUID

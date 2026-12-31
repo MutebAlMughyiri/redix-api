@@ -30,7 +30,7 @@ const closePopup = `this.closest('dialog').close()`
 // shaper is a route for whoever shapes the project open in it: handle runs only once shapes lets the page's caller (redix-api #156).
 func (s site) shaper(needs access.Permission, handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
 	return s.working(func(w http.ResponseWriter, r *http.Request, p page) {
-		if shapes(w, r, p, needs) {
+		if s.shapes(w, r, p, needs) {
 			handle(w, r, p)
 		}
 	})
@@ -38,7 +38,7 @@ func (s site) shaper(needs access.Permission, handle func(http.ResponseWriter, *
 
 // shapes is whether p's caller shapes the project open in it, false once the answer says why not: 404 with no project open or a form that cannot
 // be read, 404 to a page asked for without SeeStructure, and 403 to a change without needs, the action's own permission (redix-api #208 R3).
-func shapes(w http.ResponseWriter, r *http.Request, p page, needs access.Permission) bool {
+func (s site) shapes(w http.ResponseWriter, r *http.Request, p page, needs access.Permission) bool {
 	if r.Method == http.MethodGet {
 		needs = access.SeeStructure
 	}
@@ -48,7 +48,7 @@ func shapes(w http.ResponseWriter, r *http.Request, p page, needs access.Permiss
 		return false
 	}
 	if !may {
-		forbidden(w)
+		s.forbidden(w, r, p, needs)
 	}
 	return may
 }

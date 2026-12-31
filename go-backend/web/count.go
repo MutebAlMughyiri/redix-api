@@ -91,7 +91,7 @@ func (s site) countFigures(w http.ResponseWriter, r *http.Request, p page) {
 // whoever may not update them.
 func (s site) keepCount(w http.ResponseWriter, r *http.Request, p page) {
 	if p.wholeRefusal(access.ReconcileAccounts) != "" {
-		forbidden(w)
+		s.forbidden(w, r, p, access.ReconcileAccounts)
 		return
 	}
 	shown, err := s.countOf(r, p, r.PostForm)

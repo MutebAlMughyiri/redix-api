@@ -77,12 +77,18 @@ func (g *Gate) Holding(permission Permission, next Handler) Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller Caller) {
 		projectID, _ := uuid.Parse(r.PathValue("projectId"))
 		if !caller.Access.Holds(projectID, permission) {
-			g.log.Info("refused", "userId", caller.UserID, "projectId", projectID, "path", r.URL.Path, "permission", permission)
+			g.Refused(r, caller, projectID, permission)
 			problem.Status(w, r, http.StatusForbidden)
 			return
 		}
 		next(w, r, caller)
 	}
+}
+
+// Refused writes the one log line of an action refused for a permission the caller does not hold in projectID: who, where, the path and the
+// permission (#120 D6), the app's routes through Holding and the web's pages alike (findings row 762).
+func (g *Gate) Refused(r *http.Request, caller Caller, projectID uuid.UUID, permission Permission) {
+	g.log.Info("refused", "userId", caller.UserID, "projectId", projectID, "path", r.URL.Path, "permission", permission)
 }
 
 // Changes lets through a signed-in caller who holds permission in the route's {projectId}, as Needs does, unless the project is finished: a finished

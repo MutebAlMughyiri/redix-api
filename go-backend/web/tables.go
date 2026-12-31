@@ -210,7 +210,7 @@ var tableNeeds = map[string]access.Permission{"add": access.AddTables, "edit": a
 // Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
 // R5). 404 for an action there is none of.
 func (s site) keepTable(w http.ResponseWriter, r *http.Request, p page) {
-	if !shapes(w, r, p, tableNeeds[r.PathValue("action")]) {
+	if !s.shapes(w, r, p, tableNeeds[r.PathValue("action")]) {
 		return
 	}
 	asked, ok := s.tableAskedOf(w, r, p)

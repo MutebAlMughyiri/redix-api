@@ -133,9 +133,11 @@ func (s site) vatFile(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	if p.wholeLacking(access.SeeVat) != "" || p.wholeLacking(access.DownloadVatStatement) != "" {
-		forbidden(w)
-		return
+	for _, needs := range []access.Permission{access.SeeVat, access.DownloadVatStatement} {
+		if p.wholeLacking(needs) != "" {
+			s.forbidden(w, r, p, needs)
+			return
+		}
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID}
 	if format == "zip" {

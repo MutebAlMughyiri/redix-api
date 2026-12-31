@@ -261,7 +261,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(needs) {
-		forbidden(w)
+		s.forbidden(w, r, p, needs)
 		return
 	}
 	shown, err := s.requestsOf(r.Context(), p, said{}, nil)

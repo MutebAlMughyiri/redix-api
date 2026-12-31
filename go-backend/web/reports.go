@@ -78,7 +78,7 @@ func (s site) reportsNext(r *http.Request, p page) (templ.Component, error) {
 // row 685), and answers Reports saying it was issued, or why not in the app's words. 403 without GenerateReports, whatever tables are seen (#106 R7); a finished project issues nothing (AC-04.1).
 func (s site) issueReport(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.GenerateReports) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.GenerateReports)
 		return
 	}
 	err := s.change(r, p, func(c changes.Change) error {

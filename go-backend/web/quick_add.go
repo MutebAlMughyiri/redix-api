@@ -51,7 +51,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if p.refusal(access.AddSupplier) != "" {
-		forbidden(w)
+		s.forbidden(w, r, p, access.AddSupplier)
 		return
 	}
 	typed, tab := r.PostForm, "addEntry"

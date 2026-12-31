@@ -32,7 +32,7 @@ func (s site) nextPage(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	case p.tabRefusal(name) != "":
-		forbidden(w)
+		s.forbidden(w, r, p, tabNeeds[name][0])
 		return
 	}
 	drawn, err := next(s, r, p)

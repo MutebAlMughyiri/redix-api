@@ -81,7 +81,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(access.ApproveProjects) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.ApproveProjects)
 		return
 	}
 	project, found := s.waitingNamed(w, r)

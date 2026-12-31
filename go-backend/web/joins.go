@@ -174,7 +174,7 @@ func (s site) deciding(w http.ResponseWriter, r *http.Request, p page, needs acc
 		return joinRequestShown{}, false
 	}
 	if !p.may(needs) {
-		forbidden(w)
+		s.forbidden(w, r, p, needs)
 		return joinRequestShown{}, false
 	}
 	requestID, _ := uuid.Parse(r.PathValue("id"))

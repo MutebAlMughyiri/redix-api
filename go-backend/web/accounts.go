@@ -130,7 +130,7 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(action.needs) {
-		forbidden(w)
+		s.forbidden(w, r, p, action.needs)
 		return
 	}
 	accountID, _ := uuid.Parse(r.PathValue("id"))
@@ -244,7 +244,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p page) {
 		needs = access.EditAccounts
 	}
 	if !p.may(needs) {
-		forbidden(w)
+		s.forbidden(w, r, p, needs)
 		return
 	}
 	accountID := editing.ID

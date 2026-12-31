@@ -57,7 +57,7 @@ func (s site) loadFileTab(_ *http.Request, p page) (templ.Component, error) {
 // words, every refused row listed as the app's Refused screen lists them. 403 without ImportProjectFile; 404 with no project open; a finished
 // project imports nothing (AC-04.1).
 func (s site) loadFile(w http.ResponseWriter, r *http.Request, p page) {
-	step, ok := bringsIn(w, r, p, access.ImportProjectFile, "preview", "import")
+	step, ok := s.bringsIn(w, r, p, access.ImportProjectFile, "preview", "import")
 	if !ok {
 		return
 	}
@@ -87,13 +87,13 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request, p page) {
 
 // bringsIn is the step, one of two, of a file r brings into p's project, ok false once the answer says why not: 404 with no project open or for
 // another step, 403 without needs, ImportProjectFile or RetrieveProject (redix-api #208 R3).
-func bringsIn(w http.ResponseWriter, r *http.Request, p page, needs access.Permission, preview, brings string) (step string, ok bool) {
+func (s site) bringsIn(w http.ResponseWriter, r *http.Request, p page, needs access.Permission, preview, brings string) (step string, ok bool) {
 	if step = r.PathValue("step"); !p.inProject() || (step != preview && step != brings) {
 		http.NotFound(w, r)
 		return step, false
 	}
 	if !p.may(needs) {
-		forbidden(w)
+		s.forbidden(w, r, p, needs)
 		return step, false
 	}
 	return step, true
@@ -170,12 +170,12 @@ func (s site) retrieveTab(_ *http.Request, p page) (templ.Component, error) {
 // retrieve itself (POST /retrieve/archive), answering Retrieve again saying what it retrieved. Refused, it says why in the app's words, naming another
 // project's archive. 403 without RetrieveProject or every table seen; 404 with no project open; a finished project retrieves nothing (R17).
 func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p page) {
-	step, ok := bringsIn(w, r, p, access.RetrieveProject, "preview", "archive")
+	step, ok := s.bringsIn(w, r, p, access.RetrieveProject, "preview", "archive")
 	if !ok {
 		return
 	}
 	if !p.caller.Access.SeesEveryTable(p.project.ID) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.RetrieveProject)
 		return
 	}
 	preview := step == "preview"

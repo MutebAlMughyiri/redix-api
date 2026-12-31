@@ -127,7 +127,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(methodNeeds[action]) {
-		forbidden(w)
+		s.forbidden(w, r, p, methodNeeds[action])
 		return
 	}
 	shown, err := s.methodsOf(r.Context(), p)

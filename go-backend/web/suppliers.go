@@ -149,7 +149,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(supplierNeeds[action]) {
-		forbidden(w)
+		s.forbidden(w, r, p, supplierNeeds[action])
 		return
 	}
 	shown, err := s.suppliersOf(r.Context(), p, nil)

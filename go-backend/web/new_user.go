@@ -63,7 +63,7 @@ func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
 // person shows in the details panel; refused, the form says why in the app's words. 403 without AddUsers.
 func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.AddUsers) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.AddUsers)
 		return
 	}
 	shown, err := s.newUserOf(r.Context(), p, everyMemberTicked(), "")

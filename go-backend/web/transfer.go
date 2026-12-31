@@ -72,7 +72,7 @@ func (s site) transferDetails(w http.ResponseWriter, r *http.Request, p page) {
 // (AC-04.1). 403 without TransferMoney, as the route's gate refuses it.
 func (s site) transfer(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.TransferMoney) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.TransferMoney)
 		return
 	}
 	id, _ := uuid.Parse(r.PostFormValue("id"))

@@ -230,8 +230,13 @@ func noFileSent(err error) bool {
 	return errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart)
 }
 
-// forbidden answers an action the caller does not hold the permission for, as the API answers it: 403.
-func forbidden(w http.ResponseWriter) {
+// forbidden answers an action p's caller may not take, as the API answers it: 403, and, when they do not hold needs, the permission the action
+// needs, the gate's log line naming it, as the app's routes write it (#120 D6, findings row 762); a finished project or a table unseen writes none,
+// as the API's own check of them writes none.
+func (s site) forbidden(w http.ResponseWriter, r *http.Request, p page, needs access.Permission) {
+	if !p.may(needs) {
+		s.Gate.Refused(r, p.caller, p.project.ID, needs)
+	}
 	http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 }
 

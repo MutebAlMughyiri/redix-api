@@ -132,7 +132,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(access.AddDocuments) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.AddDocuments)
 		return
 	}
 	content, fileName, err := attachments.FormFile(r)
@@ -177,7 +177,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if !p.may(access.DeleteDocuments) {
-		forbidden(w)
+		s.forbidden(w, r, p, access.DeleteDocuments)
 		return
 	}
 	shown, err := s.documentsOf(r.Context(), p, nil)

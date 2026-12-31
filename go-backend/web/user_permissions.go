@@ -143,7 +143,7 @@ func (s site) keepTick(w http.ResponseWriter, r *http.Request, p page, needs acc
 		return
 	}
 	if !p.may(needs) {
-		forbidden(w)
+		s.forbidden(w, r, p, needs)
 		return
 	}
 	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {

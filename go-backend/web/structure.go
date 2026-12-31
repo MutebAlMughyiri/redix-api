@@ -192,7 +192,7 @@ var popupForms = []string{"add", "rename", "side", "category", "delete"}
 // drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
 // /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
 func (s site) keepStructure(w http.ResponseWriter, r *http.Request, p page) {
-	if !shapes(w, r, p, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")]) {
+	if !s.shapes(w, r, p, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")]) {
 		return
 	}
 	shown, err := s.structureOf(r.Context(), p, "")
@@ -259,7 +259,7 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request, p page) {
 	if r.PathValue("id") != "" {
 		needs = access.EditItems
 	}
-	if !shapes(w, r, p, needs) {
+	if !s.shapes(w, r, p, needs) {
 		return
 	}
 	categoryID, err := uuid.Parse(r.PathValue("id"))

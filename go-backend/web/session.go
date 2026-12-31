@@ -280,7 +280,7 @@ func (s site) workingPage(w http.ResponseWriter, r *http.Request) (page, bool) {
 func (s site) workingIn(tab string, handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
 	return s.working(func(w http.ResponseWriter, r *http.Request, p page) {
 		if p.tabRefusal(tab) != "" {
-			forbidden(w)
+			s.forbidden(w, r, p, tabNeeds[tab][0])
 			return
 		}
 		handle(w, r, p)
