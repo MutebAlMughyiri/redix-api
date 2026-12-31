@@ -7,11 +7,9 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"runtime/debug"
-	"sync"
 
 	"github.com/a-h/templ"
 
@@ -20,7 +18,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
@@ -67,40 +64,19 @@ type Parts struct {
 	MonitoringURL string
 	// Importer brings project files in one at a time, the same one the app's route asks, so a web import queues behind an app's (redix-api #232).
 	Importer projectfile.Importer
+	// Words keeps the words, the same keeper the app's bundle reads (redix-api #230).
+	Words *translations.Book
 }
 
 // site draws the pages.
 type site struct {
 	Parts
 	assets assets
-	words  *wordBook
-}
-
-// wordBook is each language's words as the database holds them, read at the first page that asks and kept: words change only by a migration,
-// which restarts the server (findings row 380). A failed read keeps nothing.
-type wordBook struct {
-	lock       sync.Mutex
-	byLanguage map[string]words
-}
-
-// of is language's words, read from read the first time.
-func (b *wordBook) of(ctx context.Context, read *store.Queries, language string) (words, error) {
-	b.lock.Lock()
-	defer b.lock.Unlock()
-	if found, kept := b.byLanguage[language]; kept {
-		return found, nil
-	}
-	found, err := translations.Words(ctx, read, language)
-	if err != nil {
-		return nil, err
-	}
-	b.byLanguage[language] = found
-	return found, nil
 }
 
 // newSite is the site drawn from parts.
 func newSite(parts Parts) site {
-	return site{Parts: parts, assets: loadAssets(), words: &wordBook{byLanguage: map[string]words{}}}
+	return site{Parts: parts, assets: loadAssets()}
 }
 
 // Routes is every page of the web, behind Go's own cross-origin check, which refuses a form another site posts (#161 R17).
