@@ -63,8 +63,9 @@ func FileOf(ctx context.Context, read *store.Queries, folder string, held access
 	return fileOf(folder, attachment, err)
 }
 
-// Seen is the attachment attachmentID of projectID when held may read it, the one rule both doors read a file or its name by: not found for one of
-// another project (BR-33), nor for the file of an entry or a contract of a table held does not see (BR-31, #106 R9, findings row 496).
+// Seen is the attachment attachmentID of projectID when held may read it, the one rule both doors read a file or its name by: not found, with no
+// attachment, for one of another project (BR-33), and for the file of an entry or a contract of a table held does not see (BR-31, #106 R9,
+// findings rows 496, 747).
 func Seen(ctx context.Context, read *store.Queries, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, error) {
 	attachment, err := read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: projectID})
 	if err != nil {
@@ -72,7 +73,7 @@ func Seen(ctx context.Context, read *store.Queries, held access.Access, projectI
 	}
 	tables, err := read.TablesOfAttachment(ctx, attachmentID)
 	if err == nil && slices.ContainsFunc(tables, func(table uuid.UUID) bool { return !held.Sees(projectID, table) }) {
-		err = changes.NotFound
+		return store.Attachment{}, changes.NotFound
 	}
 	return attachment, err
 }
