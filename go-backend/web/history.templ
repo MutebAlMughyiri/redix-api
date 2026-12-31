@@ -6,6 +6,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
@@ -42,7 +43,7 @@ templ historyRows(shown history) {
 }
 
 // historyKind is a history's choice of the kind of line it keeps, every kind when none is chosen, as the app's history screens offer it.
-templ historyKind(p page, shown history, kinds []string) {
+templ historyKind(p page, shown history, kinds []entries.HistoryArea) {
 	@filterGroup(p, shown.kindFilter(p, kinds))
 }
 

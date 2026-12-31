@@ -259,7 +259,7 @@ INSERT INTO entry_decisions (entry_id, action, user_id, at, reason) VALUES (?, ?
 
 type AddDecisionParams struct {
 	EntryID uuid.UUID
-	Action  int64
+	Action  ledger.Step
 	UserID  uuid.UUID
 	At      moment.Moment
 	Reason  string
@@ -365,7 +365,7 @@ INSERT INTO entry_attachments (entry_id, attachment_id, role) VALUES (?, ?, ?)
 type AddEntryFileParams struct {
 	EntryID      uuid.UUID
 	AttachmentID uuid.UUID
-	Role         int64
+	Role         ledger.FileRole
 }
 
 func (q *Queries) AddEntryFile(ctx context.Context, arg AddEntryFileParams) error {
@@ -2524,7 +2524,7 @@ JOIN attachments ON attachments.id = entry_attachments.attachment_id ORDER BY at
 type EntryFilesOfRow struct {
 	EntryID      uuid.UUID
 	AttachmentID uuid.UUID
-	Role         int64
+	Role         ledger.FileRole
 	FileName     string
 	ContentType  string
 	UploadedAt   moment.Moment
@@ -4753,7 +4753,7 @@ CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entr
 
 type RejectionsOfParams struct {
 	Entries    any
-	RejectedBy int64
+	RejectedBy ledger.Step
 }
 
 type RejectionsOfRow struct {

@@ -125,30 +125,35 @@ func (shown vatShown) filesReason(p page) string {
 	return cmp.Or(shown.fileReason(p), shown.filesRefusal)
 }
 
-// vatFile hands the VAT statement of the period the query names as its workbook or its files' ZIP, through the rules the app's routes answer
-// (reports.VatWorkbookOf, reports.SendVatFiles): 403 without SeeVat, DownloadVatStatement or every table; 404 outside a project or for another
-// format.
-func (s site) vatFile(w http.ResponseWriter, r *http.Request, p page) {
-	format := r.PathValue("format")
-	if !p.inProject() || (format != "xlsx" && format != "zip") {
-		http.NotFound(w, r)
-		return
-	}
-	for _, needs := range []access.Permission{access.SeeVat, access.DownloadVatStatement} {
-		if p.wholeLacking(needs) != "" {
-			s.forbidden(w, r, p, needs)
+// vatFile hands the VAT statement of the period the query names as send hands it, its workbook or its files' ZIP, through the rules the app's
+// routes answer (reports.VatWorkbookOf, reports.SendVatFiles): 403 without SeeVat, DownloadVatStatement or every table; 404 outside a project.
+func (s site) vatFile(send func(http.ResponseWriter, *http.Request, changes.Change)) func(http.ResponseWriter, *http.Request, page) {
+	return func(w http.ResponseWriter, r *http.Request, p page) {
+		if !p.inProject() {
+			http.NotFound(w, r)
 			return
 		}
+		for _, needs := range []access.Permission{access.SeeVat, access.DownloadVatStatement} {
+			if p.wholeLacking(needs) != "" {
+				s.forbidden(w, r, p, needs)
+				return
+			}
+		}
+		send(w, r, changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID})
 	}
-	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID}
-	if format == "zip" {
-		reports.SendVatFiles(w, r, c, s.AttachmentsFolder)
-		return
-	}
+}
+
+// vatWorkbook sends the VAT statement's workbook.
+func (s site) vatWorkbook(w http.ResponseWriter, r *http.Request, c changes.Change) {
 	file, name, err := reports.VatWorkbookOf(r, c)
 	if !changes.Answered(w, r, err) {
 		web.SendFile(w, statement.WorkbookType, name, file)
 	}
+}
+
+// vatFiles sends the VAT statement's files, in one ZIP.
+func (s site) vatFiles(w http.ResponseWriter, r *http.Request, c changes.Change) {
+	reports.SendVatFiles(w, r, c, s.AttachmentsFolder)
 }
 
 // vatRowID is the id of the list's row of the expense numbered number, and of its cells under it.

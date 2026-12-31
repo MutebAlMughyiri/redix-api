@@ -59,13 +59,13 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Downloads a periodic report as a PDF.
 	router.Handle("GET", reports+"/{number:int}/pdf", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicPdf)))
 	// Downloads an item's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(false))))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(Workbook))))
 	// Downloads an item's report as a PDF.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(true))))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(PDF))))
 	// Downloads one contract's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(false))))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(Workbook))))
 	// Downloads one contract's report as a PDF.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(true))))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(PDF))))
 	// Reads the VAT statement for the days from and to name: its approved expenses, how many, their total and how many have no file.
 	router.Handle("GET", project+"/vat-statement", gate.Needs(access.SeeVat, access.Whole(s.vatStatement)))
 	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
@@ -130,35 +130,35 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.
 }
 
 // itemFile is an item's report as a PDF, or as a workbook.
-func (s Routes) itemFile(isPdf bool) access.Handler {
+func (s Routes) itemFile(format Format) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
 		report, err := entries.ItemReportIn(c, s.words, web.ID(r, "itemId"))
 		if changes.Answered(w, r, err) {
 			return
 		}
-		s.sendReport(w, r, c, report, "item", isPdf)
+		s.sendReport(w, r, c, report, "item", format)
 	}
 }
 
 // contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of
 // another project.
-func (s Routes) contractFile(isPdf bool) access.Handler {
+func (s Routes) contractFile(format Format) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
 		report, err := entries.ContractReportOf(c, s.words, web.ID(r, "contractId"))
 		if changes.Answered(w, r, err) {
 			return
 		}
-		s.sendReport(w, r, c, report, "contract", isPdf)
+		s.sendReport(w, r, c, report, "contract", format)
 	}
 }
 
 // sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
 // 2026).
-func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool) {
-	file, err := ReportFileOf(r, c, s.words, s.typst, s.links, report, isPdf)
-	contentType, extension := FileType(isPdf)
+func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, format Format) {
+	file, err := ReportFileOf(r, c, s.words, s.typst, s.links, report, format)
+	contentType, extension := format.FileType()
 	s.sendFile(w, r, file, contentType, name+extension, err)
 }
 
@@ -179,7 +179,7 @@ func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, _ access.Cal
 		problem.Status(w, r, http.StatusNotFound)
 		return
 	}
-	s.sendFile(w, r, file, pdfType, PeriodicFileName(number, true), err)
+	s.sendFile(w, r, file, pdfType, PeriodicFileName(number, PDF), err)
 }
 
 // vatWorkbook downloads the VAT statement's workbook (D18, D19).
@@ -221,5 +221,5 @@ func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, _ acces
 		problem.Status(w, r, http.StatusNotFound)
 		return
 	}
-	s.sendFile(w, r, file, statement.WorkbookType, PeriodicFileName(number, false), err)
+	s.sendFile(w, r, file, statement.WorkbookType, PeriodicFileName(number, Workbook), err)
 }

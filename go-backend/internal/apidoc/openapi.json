@@ -787,6 +787,10 @@
             "type": "integer"
           },
           "kind": {
+            "enum": [
+              "approved",
+              "rejected"
+            ],
             "type": "string"
           },
           "party": {
@@ -952,6 +956,17 @@
             "type": "string"
           },
           "area": {
+            "enum": [
+              "entries",
+              "accounts",
+              "suppliers",
+              "structure",
+              "project",
+              "people",
+              "signIn",
+              "biometrics",
+              "details"
+            ],
             "type": "string"
           },
           "at": {
@@ -965,6 +980,16 @@
             "type": "integer"
           },
           "kind": {
+            "enum": [
+              "signIn",
+              "fingerprint",
+              "google",
+              "signOut",
+              "biometricsOn",
+              "biometricsOff",
+              "created",
+              "changed"
+            ],
             "type": "string"
           }
         },
@@ -1220,6 +1245,26 @@
             "type": "string"
           },
           "action": {
+            "enum": [
+              "created",
+              "changed",
+              "deleted",
+              "disabled",
+              "enabled",
+              "drafted",
+              "sent",
+              "approved",
+              "rejected",
+              "restored",
+              "registered",
+              "closed",
+              "attached",
+              "given",
+              "taken",
+              "issued",
+              "archived",
+              "retrieved"
+            ],
             "type": "string"
           },
           "amount": {
@@ -1227,6 +1272,17 @@
             "type": "number"
           },
           "area": {
+            "enum": [
+              "entries",
+              "accounts",
+              "suppliers",
+              "structure",
+              "project",
+              "people",
+              "signIn",
+              "biometrics",
+              "details"
+            ],
             "type": "string"
           },
           "at": {
@@ -1249,6 +1305,35 @@
             "type": "string"
           },
           "thing": {
+            "enum": [
+              "entry",
+              "file",
+              "account",
+              "custody",
+              "transfer",
+              "reconciliation",
+              "paymentMethod",
+              "supplier",
+              "contract",
+              "contractDocument",
+              "category",
+              "item",
+              "table",
+              "column",
+              "columnChoice",
+              "project",
+              "projectLocation",
+              "unit",
+              "timeZone",
+              "document",
+              "periodicReport",
+              "permission",
+              "person",
+              "roleName",
+              "permissionRequest",
+              "tableSight",
+              "joinRequest"
+            ],
             "type": "string"
           },
           "to": {
@@ -1822,6 +1907,11 @@
             "type": "string"
           },
           "role": {
+            "enum": [
+              "invoice",
+              "receipt",
+              "other"
+            ],
             "type": "string"
           },
           "uploadedAt": {
@@ -7665,20 +7755,6 @@
             "required": true,
             "schema": {
               "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "filter",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "text",
-            "schema": {
               "type": "string"
             }
           }

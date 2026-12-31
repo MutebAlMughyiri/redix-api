@@ -20,6 +20,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -168,7 +170,7 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 		return nil, err
 	}
 	seen := f.seenAmong(caller, c.ProjectID, entries)
-	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: entriesNamed(seen), RejectedBy: rejectedBy})
+	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: entriesNamed(seen), RejectedBy: ledger.RejectedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +187,7 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 		view.ChangeRefusal, view.DescribeRefusal, view.RemovedWith = changeRefusal(entry, caller, finished), describeRefusal(entry, caller), removedWith(entry)
 		_, view.RemoveRefusal = removeRefusal(entry, caller)
 		for _, file := range f.files[entry.ID] {
-			view.Files = append(view.Files, File{Role: named{file.Role, roles}, Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
+			view.Files = append(view.Files, File{Role: file.Role, Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}
 		if entry.Status == ledger.Rejected {
 			view.RejectionReason = lastReason[entry.ID]
@@ -313,18 +315,63 @@ func (f facts) pendingSeen(held access.Access, projectID uuid.UUID, waiting []st
 	return slices.DeleteFunc(slices.Clone(waiting), func(entry store.Entry) bool { return !f.tableSeen(held, projectID, entry.ID) })
 }
 
-// pendingFilters are the kinds Approvals' filter keeps, by the names the app's and the web's filters give them (redix-api #183).
-var pendingFilters = map[string]ledger.Kind{"purchases": ledger.Purchase, "contractorPayments": ledger.ContractorPayment}
+// ApprovalsFilter is one of Approvals' filters (redix-api #183, #235 D7): everything that waits, the purchases, or the contractor payments.
+type ApprovalsFilter int64
 
-// PendingKept is what Approvals' filter and search keep of views, in their order (redix-api #235 D7): the query's filter, purchases or
-// contractorPayments, any other every kind; its entry, the one entry a notification opens; and its text, an entry's number, table, supplier,
-// author, account, description or amount holding it as spelling reads it (FR-43). The rule both doors call, the app's route and the web's
-// Approvals.
+// The filters, in the app's order.
+const (
+	ApprovalsAll ApprovalsFilter = iota
+	ApprovalsPurchases
+	ApprovalsContractorPayments
+)
+
+var approvalsFilters = web.Enum{"all", "purchases", "contractorPayments"}
+
+// approvalsFilterFacts is each filter's word, and the one kind it keeps unless it keeps every kind.
+var approvalsFilterFacts = [...]struct {
+	word       string
+	kind       ledger.Kind
+	keepsEvery bool
+}{
+	ApprovalsAll:                {word: translations.ApprovalsAll, keepsEvery: true},
+	ApprovalsPurchases:          {word: translations.ApprovalsPurchases, kind: ledger.Purchase},
+	ApprovalsContractorPayments: {word: translations.ApprovalsContractorPayments, kind: ledger.ContractorPayment},
+}
+
+// ApprovalsFilters are Approvals' filters, in the app's order.
+var ApprovalsFilters = []ApprovalsFilter{ApprovalsAll, ApprovalsPurchases, ApprovalsContractorPayments}
+
+// Name is the filter by its name, as a query and the counts name it: "purchases".
+func (f ApprovalsFilter) Name() string { return approvalsFilters[f] }
+
+// Word is the key of the filter's word.
+func (f ApprovalsFilter) Word() string { return approvalsFilterFacts[f].word }
+
+// Kind is the one kind the filter keeps; the approval history's filter offers the filters that keep one.
+func (f ApprovalsFilter) Kind() ledger.Kind { return approvalsFilterFacts[f].kind }
+
+// keeps says whether the filter keeps an entry of kind.
+func (f ApprovalsFilter) keeps(kind ledger.Kind) bool {
+	return approvalsFilterFacts[f].keepsEvery || approvalsFilterFacts[f].kind == kind
+}
+
+// ApprovalsFilterIn is the filter query names, everything for none or one it does not name.
+func ApprovalsFilterIn(query url.Values) ApprovalsFilter {
+	filter, err := approvalsFilters.Parse(query.Get("filter"))
+	if err != nil {
+		return ApprovalsAll
+	}
+	return ApprovalsFilter(filter)
+}
+
+// PendingKept is what Approvals' filter and search keep of views, in their order (redix-api #235 D7): the query's filter; its entry, the one
+// entry a notification opens; and its text, an entry's number, table, supplier, author, account, description or amount holding it as spelling
+// reads it (FR-43). The rule both doors call, the app's route and the web's Approvals.
 func PendingKept(views []Pending, query url.Values) []Pending {
-	kind, filtered := pendingFilters[query.Get("filter")]
+	filter := ApprovalsFilterIn(query)
 	focus, text := query.Get("entry"), query.Get("text")
 	return slices.DeleteFunc(slices.Clone(views), func(view Pending) bool {
-		return filtered && view.Kind != kind || focus != "" && view.ID.String() != focus || !spelling.Holds(text, view.Amount,
+		return !filter.keeps(view.Kind) || focus != "" && view.ID.String() != focus || !spelling.Holds(text, view.Amount,
 			strconv.FormatInt(view.Number, 10), view.TableName, view.SupplierName, view.AuthorName, view.AccountName, view.Description)
 	})
 }
@@ -332,9 +379,9 @@ func PendingKept(views []Pending, query url.Values) []Pending {
 // PendingCounted is how many of views, what waits for a decision, each of Approvals' filters keeps, by its name: all of them, the purchases and
 // the contractor payments (redix-api #235 D7). The rule both doors call, the app's count and the web's filter.
 func PendingCounted(views []Pending) map[string]int {
-	counted := map[string]int{"all": len(views)}
-	for name, kind := range pendingFilters {
-		counted[name] = len(slices.DeleteFunc(slices.Clone(views), func(view Pending) bool { return view.Kind != kind }))
+	counted := map[string]int{}
+	for _, filter := range ApprovalsFilters {
+		counted[filter.Name()] = len(slices.DeleteFunc(slices.Clone(views), func(view Pending) bool { return !filter.keeps(view.Kind) }))
 	}
 	return counted
 }

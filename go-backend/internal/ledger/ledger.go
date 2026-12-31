@@ -25,17 +25,20 @@ const (
 	Sale
 )
 
-// kinds is what each kind does: the role its own file takes, the sign it moves its account's money by, and whether it is an expense.
+// kinds is what each kind does: the role its own file takes, the sign it moves its account's money by, whether it is an expense, and the kind
+// the API writes it as.
 var kinds = [...]struct {
-	fileRole, sign int64
-	expense        bool
+	fileRole FileRole
+	sign     int64
+	expense  bool
+	sentAs   Kind
 }{
-	Purchase:          {fileRole: 0, sign: -1, expense: true},
-	ContractorPayment: {fileRole: 1, sign: -1, expense: true},
-	Revenue:           {fileRole: 2, sign: 1},
-	PartnersEquity:    {fileRole: 2, sign: 1},
-	Distribution:      {fileRole: 2, sign: -1},
-	Sale:              {fileRole: 2, sign: 1},
+	Purchase:          {fileRole: Invoice, sign: -1, expense: true, sentAs: Purchase},
+	ContractorPayment: {fileRole: Receipt, sign: -1, expense: true, sentAs: ContractorPayment},
+	Revenue:           {fileRole: OtherFile, sign: 1, sentAs: Revenue},
+	PartnersEquity:    {fileRole: OtherFile, sign: 1, sentAs: PartnersEquity},
+	Distribution:      {fileRole: OtherFile, sign: -1, sentAs: PartnersEquity},
+	Sale:              {fileRole: OtherFile, sign: 1, sentAs: Revenue},
 }
 
 // Kinds names the kinds as the API writes and reads them: a payout and a sale by their sides, the partners' equity and the revenue, as the app
@@ -49,7 +52,10 @@ func (k Kind) Name() string { return Kinds[k] }
 func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
 
 // FileRole is what an entry of the kind's own file is: an invoice, a receipt or another file.
-func (k Kind) FileRole() int64 { return kinds[k].fileRole }
+func (k Kind) FileRole() FileRole { return kinds[k].fileRole }
+
+// SentAs is the kind the API writes the kind as, and a filter by kind finds it under: a payout as the partners' equity, a sale as revenue.
+func (k Kind) SentAs() Kind { return kinds[k].sentAs }
 
 // IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, neither revenue nor the partners' (BR-07).
 func (k Kind) IsExpense() bool { return kinds[k].expense }
@@ -57,6 +63,34 @@ func (k Kind) IsExpense() bool { return kinds[k].expense }
 // Signed is amount as an entry of the kind moves its account: revenue and capital bring money in, an expense and a payout take it out, and an
 // amount below zero the other way (BR-10, redix-api #193 R36).
 func (k Kind) Signed(amount fixed.Number) fixed.Number { return amount * fixed.Number(kinds[k].sign) }
+
+// FileRole is what a file attached to an entry is: an entry's invoice, a contractor payment's receipt, or any other entry's file (UC-039).
+type FileRole int64
+
+// The roles, as the database keeps them.
+const (
+	Invoice FileRole = iota
+	Receipt
+	OtherFile
+)
+
+var fileRoles = web.Enum{"invoice", "receipt", "other"}
+
+// MarshalJSON writes the role by its name.
+func (r FileRole) MarshalJSON() ([]byte, error) { return fileRoles.Write(int64(r)) }
+
+// Word is the key of the role's word, as the web shows it: entries.fileInvoice.
+func (r FileRole) Word() string { return fileRoles.Word("entries.file", int64(r)) }
+
+// Step is what one step of an entry's approval was, as entry_decisions keeps it: sent for approval, approved or rejected (UC-028, UC-032).
+type Step int64
+
+// The steps, as the database keeps them.
+const (
+	SubmittedBy Step = iota
+	ApprovedBy
+	RejectedBy
+)
 
 // Status is where an entry stands.
 type Status int64

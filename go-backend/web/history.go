@@ -84,10 +84,11 @@ func (h history) personFilter(p page) filter {
 
 // kindFilter is a history's kind filter as the approved design draws it (redix-api #183): every kind, then each of kinds, the one query holds
 // chosen.
-func (h history) kindFilter(p page, kinds []string) filter {
+func (h history) kindFilter(p page, kinds []entries.HistoryArea) filter {
 	areas := filter{id: h.name + ".kindChoice", label: translations.HistoryKind, choices: []filterChoice{{id: h.name + ".all", name: "area", word: p.words.Of(translations.HistoryAll),
 		chosen: h.query.Get("area") == ""}}}
-	for _, kind := range kinds {
+	for _, area := range kinds {
+		kind := area.Name()
 		areas.choices = append(areas.choices, filterChoice{id: h.name + ".kind." + kind, name: "area", value: kind, word: p.words.Of("history.area." + kind),
 			chosen: kind == h.query.Get("area")})
 	}
@@ -164,19 +165,19 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 // accountLineValues are what fills an account history line's word, as the app's AccountHistoryKind fills it.
 func accountLineValues(p page, line entries.AccountLine) []string {
 	money := statement.Money(line.Amount)
-	switch line.Kind.Name() {
-	case "accountChanged":
+	switch line.Kind {
+	case entries.AccountChanged:
 		return []string{line.Account, p.words.Of(translations.HistoryNameWas, line.NameWas)}
-	case "custodianChanged":
+	case entries.AccountCustodianChanged:
 		if line.Custodian == "" {
 			return []string{line.Account, p.words.Of(translations.AccountsNoCustodian)}
 		}
 		return []string{line.Account, line.Custodian}
-	case "transfer":
+	case entries.AccountTransfer:
 		return []string{money, line.Account, line.OtherAccount}
-	case "entryIn", "entryOut":
+	case entries.AccountEntryIn, entries.AccountEntryOut:
 		return []string{p.words.Of(entryKinds[line.EntryKind]), money, line.Account}
-	case "check":
+	case entries.AccountCheck:
 		return []string{money}
 	}
 	return []string{line.Account}
@@ -185,8 +186,9 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 // projectAreas and loginAreas are the kinds of line the project history and My history narrow to, in the app's order (HistoryArea.inAProject,
 // HistoryArea.ofALogin).
 var (
-	projectAreas = []string{"entries", "accounts", "suppliers", "structure", "project", "people"}
-	loginAreas   = []string{"signIn", "biometrics", "details"}
+	projectAreas = []entries.HistoryArea{entries.AreaEntries, entries.AreaAccounts, entries.AreaSuppliers, entries.AreaStructure, entries.AreaProject,
+		entries.AreaPeople}
+	loginAreas = []entries.HistoryArea{entries.AreaSignIn, entries.AreaBiometrics, entries.AreaDetails}
 )
 
 // projectHistoryOf is the page of «سجل المشروع» query asks, through the rule the app's route answers (entries.ProjectHistoryOf): each line as
@@ -211,11 +213,11 @@ func (s site) projectHistoryOf(ctx context.Context, p page, query url.Values) (h
 // word; what it was about, a retrieval's archive time in the project's; the name it had, what it went from and to, and its amount.
 func projectLineText(p page, line entries.ProjectLine, location *time.Location) string {
 	name := line.Name
-	if line.Thing.Name() == "permission" {
+	if line.Thing == entries.ThingPermission {
 		name = p.words.Of(access.Permission(line.Name).Word())
 	}
 	about, nameWas, fromTo, amount := line.About, "", "", ""
-	if at, err := time.Parse(time.RFC3339Nano, about); err == nil && line.Action.Name() == "retrieved" {
+	if at, err := time.Parse(time.RFC3339Nano, about); err == nil && line.Action == entries.ActionRetrieved {
 		about = momentText(moment.Moment{Time: at}, location)
 	}
 	if line.NameWas != "" {

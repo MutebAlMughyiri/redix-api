@@ -71,7 +71,7 @@ func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) erro
 	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {
 		return err
 	}
-	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: approvedBy, UserID: c.Actor, At: c.Now}); err != nil {
+	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: ledger.ApprovedBy, UserID: c.Actor, At: c.Now}); err != nil {
 		return err
 	}
 	was, is := history.Changed(fields(entry), fields(after))
@@ -134,7 +134,7 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	if err := setStatus(c, entry, ledger.Rejected, history.Reject); err != nil {
 		return err
 	}
-	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: rejectedBy, UserID: c.Actor, At: c.Now, Reason: reason}); err != nil {
+	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: ledger.RejectedBy, UserID: c.Actor, At: c.Now, Reason: reason}); err != nil {
 		return err
 	}
 	return decided(c, entry, notifications.EntryRejected)

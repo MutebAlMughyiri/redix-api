@@ -121,7 +121,7 @@ type EntryAccount struct {
 type EntryDecision struct {
 	ID      int64
 	EntryID uuid.UUID
-	Action  int64
+	Action  ledger.Step
 	UserID  uuid.UUID
 	At      moment.Moment
 	Reason  string

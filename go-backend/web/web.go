@@ -23,12 +23,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.13.14"
+const Version = "1.13.15"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -127,9 +128,12 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /contract", s.working(s.keepContract))
 	mux.HandleFunc("POST /contract/{id}/{action}", s.working(s.keepContract))
 	mux.HandleFunc("POST /reports/issue", s.inProjectForm(s.issueReport))
-	mux.HandleFunc("GET /report-file/periodic/{number}/{format}", s.working(s.periodicFile))
-	mux.HandleFunc("GET /report-file/{kind}/{id}/{format}", s.working(s.reportFile))
-	mux.HandleFunc("GET /vat-file/{format}", s.working(s.vatFile))
+	for _, format := range reports.Formats {
+		mux.HandleFunc("GET /report-file/periodic/{number}/"+format.Path(), s.working(s.periodicFile(format)))
+		mux.HandleFunc("GET /report-file/{kind}/{id}/"+format.Path(), s.working(s.reportFile(format)))
+	}
+	mux.HandleFunc("GET /vat-file/xlsx", s.working(s.vatFile(s.vatWorkbook)))
+	mux.HandleFunc("GET /vat-file/zip", s.working(s.vatFile(s.vatFiles)))
 	mux.HandleFunc("GET /files/{link}", s.ByLink)
 	mux.HandleFunc("GET /attachment/{id}", s.working(s.attachmentFile))
 	mux.HandleFunc("GET /details/document/{id}", s.workingIn("documents", s.documentDetails))

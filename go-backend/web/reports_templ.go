@@ -3202,8 +3202,8 @@ func reportFiles(p page, idPrefix, address, unseen string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		for _, format := range reportFormats {
-			templ_7745c5c3_Err = fileLink(idPrefix+"."+format.name, p.projectAddress(address+"/"+format.path), p.words.Of("reports."+format.name), cmp.Or(unseen, p.lacking(access.DownloadReports))).Render(ctx, templ_7745c5c3_Buffer)
+		for _, format := range reports.Formats {
+			templ_7745c5c3_Err = fileLink(idPrefix+"."+format.Name(), p.projectAddress(address+"/"+format.Path()), p.words.Of(format.Word()), cmp.Or(unseen, p.lacking(access.DownloadReports))).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

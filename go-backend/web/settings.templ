@@ -31,7 +31,7 @@ templ settingsMenu(p page) {
 				<span id="sharedSettings.appearance.title" class="label">{ p.words.Of(translations.SharedSettingsAppearance) }</span>
 				<nav id="sharedSettings.themeChoice" class="segmented" aria-label={ p.words.Of(translations.SharedSettingsAppearance) }>
 					for _, choice := range themes {
-						<a id={ "sharedSettings.theme." + choice } href={ templ.SafeURL("/theme/" + choice) } aria-current={ strconv.FormatBool(choice == p.theme || (choice == "system" && p.theme == "")) }>{ p.words.Of(themeWord(choice)) }</a>
+						<a id={ "sharedSettings.theme." + choice.name() } href={ templ.SafeURL("/theme/" + choice.name()) } aria-current={ strconv.FormatBool(choice == p.theme) }>{ p.words.Of(choice.word()) }</a>
 					}
 				</nav>
 			</div>

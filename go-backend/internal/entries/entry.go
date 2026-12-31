@@ -18,36 +18,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// What a file is to its entry.
-var roles = web.Enum{"invoice", "receipt", "other"}
-
-// What a step of approval was.
-const (
-	submitted int64 = iota
-	approvedBy
-	rejectedBy
-)
-
-// named writes an enum kept as a number by its name.
-type named struct {
-	value int64
-	enum  web.Enum
-}
-
-// MarshalJSON writes the value by its name in its enum.
-func (n named) MarshalJSON() ([]byte, error) { return n.enum.Write(n.value) }
-
-// Name is the value's name in its enum, as the API writes it: "pendingApproval"; the web shows the word keyed by it (redix-api #165).
-func (n named) Name() string {
-	if n.value < 0 || n.value >= int64(len(n.enum)) {
-		return ""
-	}
-	return n.enum[n.value]
-}
-
-// Word is the key of the value's word under prefix: "entries.file" and invoice, entries.fileInvoice (findings row 386).
-func (n named) Word(prefix string) string { return n.enum.Word(prefix, n.value) }
-
 // DescriptionMaxLength is the longest description an entry keeps: the API's check, and the number the web's field
 // holds the browser to (redix-api #107 R8).
 const DescriptionMaxLength = 2000

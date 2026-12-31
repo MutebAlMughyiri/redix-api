@@ -24,7 +24,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -118,13 +120,55 @@ func Seen(ctx context.Context, q *store.Queries, projectID uuid.UUID, sight acce
 	return seen, err
 }
 
-// Kept is what Contracts' filter and search keep of views, in their order (UC-020, redix-api #235 D7): the query's filter, overrun those past
-// their value and noValue those with none, any other every contract; and its text, a contract's name, item, notes or value holding it as
-// spelling reads it (FR-43). The rule both doors call, the app's route and the web's Contracts.
+// ContractFilter is one of Contracts' filters (UC-020, redix-api #235 D7): every contract, those past their value, or those with none.
+type ContractFilter int64
+
+// The filters, in the app's order.
+const (
+	FilterAll ContractFilter = iota
+	FilterOverrun
+	FilterNoValue
+)
+
+var filters = web.Enum{"all", "overrun", "noValue"}
+
+// filterFacts is each filter's word, and whether it keeps a contract.
+var filterFacts = [...]struct {
+	word  string
+	keeps func(View) bool
+}{
+	FilterAll:     {translations.ContractsFilterAll, func(View) bool { return true }},
+	FilterOverrun: {translations.ContractsFilterOverrun, func(view View) bool { return view.IsOverrun }},
+	FilterNoValue: {translations.ContractsFilterNoValue, func(view View) bool { return view.HasNoValue }},
+}
+
+// Filters are Contracts' filters, in the app's order.
+var Filters = []ContractFilter{FilterAll, FilterOverrun, FilterNoValue}
+
+// Name is the filter by its name, as a query and the counts name it: "overrun".
+func (f ContractFilter) Name() string { return filters[f] }
+
+// Word is the key of the filter's word.
+func (f ContractFilter) Word() string { return filterFacts[f].word }
+
+// FilterIn is the filter query names, every contract for none or one it does not name.
+func FilterIn(query url.Values) ContractFilter {
+	filter, err := filters.Parse(query.Get("filter"))
+	if err != nil {
+		return FilterAll
+	}
+	return ContractFilter(filter)
+}
+
+// Kept is what Contracts' filter and search keep of views, in their order (UC-020, redix-api #235 D7): the query's filter, and its text, a
+// contract's name, item, notes or value holding it as spelling reads it (FR-43). The rule both doors call, the app's route and the web's Contracts.
 func Kept(views []View, query url.Values) []View {
-	filter, text := query.Get("filter"), query.Get("text")
+	return kept(views, FilterIn(query), query.Get("text"))
+}
+
+func kept(views []View, filter ContractFilter, text string) []View {
 	return slices.DeleteFunc(slices.Clone(views), func(view View) bool {
-		return filter == "overrun" && !view.IsOverrun || filter == "noValue" && !view.HasNoValue || !spelling.Holds(text, view.Value, view.Name, view.ItemName, view.Notes)
+		return !filterFacts[filter].keeps(view) || !spelling.Holds(text, view.Value, view.Name, view.ItemName, view.Notes)
 	})
 }
 
@@ -132,8 +176,8 @@ func Kept(views []View, query url.Values) []View {
 // D7). The rule both doors call, the app's count and the web's filter.
 func Counted(views []View) map[string]int {
 	counted := map[string]int{}
-	for _, filter := range []string{"all", "overrun", "noValue"} {
-		counted[filter] = len(Kept(views, url.Values{"filter": {filter}}))
+	for _, filter := range Filters {
+		counted[filter.Name()] = len(kept(views, filter, ""))
 	}
 	return counted
 }

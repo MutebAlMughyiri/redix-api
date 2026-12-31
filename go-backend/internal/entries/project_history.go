@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
@@ -76,9 +77,9 @@ type ProjectLine struct {
 	ID      int64         `json:"id"`
 	At      moment.Moment `json:"at"`
 	By      string        `json:"by"`
-	Area    named         `json:"area"`
-	Action  named         `json:"action"`
-	Thing   named         `json:"thing"`
+	Area    HistoryArea   `json:"area"`
+	Action  HistoryAction `json:"action"`
+	Thing   HistoryThing  `json:"thing"`
 	Name    string        `json:"name"`
 	About   string        `json:"about"`
 	NameWas string        `json:"nameWas"`
@@ -120,7 +121,7 @@ func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		var made []ProjectLine
 		for i, row := range rows {
 			kind := things[row.TableName]
-			if kind.seen(sees, owns[i]) && (areaErr != nil || kind.area == areas[area]) {
+			if kind.seen(sees, owns[i]) && (areaErr != nil || kind.area == HistoryArea(area)) {
 				made = append(made, projectLineOf(row, owns[i], records, decisions))
 			}
 		}
@@ -142,7 +143,7 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 	if history.Action(row.Action) == history.Update {
 		before, after := valuesIn(row.Before), valuesIn(row.After)
 		if _, located := after["Location"]; located && row.TableName == "Projects" {
-			thing = "projectLocation"
+			thing = ThingProjectLocation
 		}
 		said.nameWas = before.text("Name")
 		if movedFrom := before.id("ItemId"); movedFrom != uuid.Nil {
@@ -155,8 +156,8 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 	if history.Action(row.Action) == history.Retrieve {
 		said.about = valuesIn(row.After).text("ArchivedAt")
 	}
-	return ProjectLine{ID: row.ID, At: row.At, By: records.people[row.UserID], Area: one(areas, kind.area), Action: one(actions, action),
-		Thing: one(thingNames, thing), Name: said.name, About: said.about, NameWas: said.nameWas, From: said.from, To: said.to, Amount: said.amount}
+	return ProjectLine{ID: row.ID, At: row.At, By: records.people[row.UserID], Area: kind.area, Action: action,
+		Thing: thing, Name: said.name, About: said.about, NameWas: said.nameWas, From: said.from, To: said.to, Amount: said.amount}
 }
 
 // shownOf is shown over a batch, with what the requests it begins and ends inside wrote beyond it: a page that begins after a line can begin
@@ -186,7 +187,7 @@ func shownOf(c changes.Change, batch []store.History) ([]store.History, error) {
 // reasonOf is the reason entryID was rejected with at: the decision of that moment.
 func reasonOf(decisions []store.EntryDecision, entryID uuid.UUID, at moment.Moment) string {
 	for _, decision := range decisions {
-		if decision.EntryID == entryID && decision.Action == rejectedBy && decision.At.Equal(at.Time) {
+		if decision.EntryID == entryID && decision.Action == ledger.RejectedBy && decision.At.Equal(at.Time) {
 			return decision.Reason
 		}
 	}
@@ -195,12 +196,12 @@ func reasonOf(decisions []store.EntryDecision, entryID uuid.UUID, at moment.Mome
 
 // LoginLine is a line of «سجلي», as the app's and the web's My history say it (UC-069 R6, redix-api #172).
 type LoginLine struct {
-	ID    int64         `json:"id"`
-	At    moment.Moment `json:"at"`
-	By    string        `json:"by"`
-	Area  named         `json:"area"`
-	Kind  named         `json:"kind"`
-	About string        `json:"about"`
+	ID    int64            `json:"id"`
+	At    moment.Moment    `json:"at"`
+	By    string           `json:"by"`
+	Area  HistoryArea      `json:"area"`
+	Kind  LoginHistoryKind `json:"kind"`
+	About string           `json:"about"`
 }
 
 func (l LoginLine) holds(text string) bool { return spelling.Holds(text, 0, l.By, l.About) }
@@ -226,7 +227,7 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 	}
 	keep := func(row store.History) bool {
 		kind, known := loginKindOf[history.Action(row.Action)]
-		return known && (areaErr != nil || kind.area == areas[area])
+		return known && (areaErr != nil || kind.area == HistoryArea(area))
 	}
 	// One login's lines are few, so they are read whole and handed to the pager as one batch.
 	mine := func(before, _ int64) ([]store.History, error) {
@@ -240,7 +241,7 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 				about = append(about, text)
 			}
 		}
-		return LoginLine{ID: row.ID, At: row.At, By: names[row.UserID], Area: one(areas, kind.area), Kind: one(loginKinds, kind.kind),
+		return LoginLine{ID: row.ID, At: row.At, By: names[row.UserID], Area: kind.area, Kind: kind.kind,
 			About: strings.Join(about, " · ")}
 	}))
 }

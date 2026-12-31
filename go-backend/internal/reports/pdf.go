@@ -99,8 +99,8 @@ func PeriodicPdfOf(ctx context.Context, read *store.Queries, words translations.
 }
 
 // PeriodicFileName is the name the file of the report that number names is handed under, its PDF or its workbook.
-func PeriodicFileName(number int64, isPdf bool) string {
-	_, extension := FileType(isPdf)
+func PeriodicFileName(number int64, format Format) string {
+	_, extension := format.FileType()
 	return fmt.Sprintf("report-%d%s", number, extension)
 }
 

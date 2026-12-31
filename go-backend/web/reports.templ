@@ -386,7 +386,7 @@ templ periodicReportPage(p page, shown periodicReportShown) {
 // file (#171 D1); gray with their reason for anyone else, as the app's file buttons: unseen, why the report itself is refused, first (findings
 // row 527). Each format's file is under the report's address.
 templ reportFiles(p page, idPrefix, address, unseen string) {
-	for _, format := range reportFormats {
-		@fileLink(idPrefix+"."+format.name, p.projectAddress(address+"/"+format.path), p.words.Of("reports."+format.name), cmp.Or(unseen, p.lacking(access.DownloadReports)))
+	for _, format := range reports.Formats {
+		@fileLink(idPrefix+"."+format.Name(), p.projectAddress(address+"/"+format.Path()), p.words.Of(format.Word()), cmp.Or(unseen, p.lacking(access.DownloadReports)))
 	}
 }

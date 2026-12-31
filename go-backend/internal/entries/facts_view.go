@@ -63,7 +63,7 @@ func (r Row) Key() string { return r.ID.String() }
 
 // File is one of an entry's files as the web's panel shows it: its role - invoice, receipt, other -, its name, its type and its attachment.
 type File struct {
-	Role              named
+	Role              ledger.FileRole
 	Name, ContentType string
 	AttachmentID      uuid.UUID
 }
@@ -148,11 +148,11 @@ type entryView struct {
 
 // fileView is a file an entry carries (redix-app #115).
 type fileView struct {
-	AttachmentID uuid.UUID     `json:"attachmentId"`
-	Role         named         `json:"role"`
-	FileName     string        `json:"fileName"`
-	ContentType  string        `json:"contentType"`
-	UploadedAt   moment.Moment `json:"uploadedAt"`
+	AttachmentID uuid.UUID       `json:"attachmentId"`
+	Role         ledger.FileRole `json:"role"`
+	FileName     string          `json:"fileName"`
+	ContentType  string          `json:"contentType"`
+	UploadedAt   moment.Moment   `json:"uploadedAt"`
 }
 
 func (f facts) view(entry store.Entry) entryView {
@@ -164,7 +164,7 @@ func (f facts) view(entry store.Entry) entryView {
 	view.Entry.ColumnValues, view.Entry.CreatedByUserID, view.Entry.CreatedAt, view.Entry.ApprovedAt = entry.ColumnValues, entry.CreatedByUserID, entry.CreatedAt, entry.ApprovedAt
 	view.ItemID, view.TableID, view.IsOutsideContract = f.itemOf(entry).ID, f.tableOf(entry).ID, f.places[entry.ID].IsOutsideContract
 	for _, file := range f.files[entry.ID] {
-		view.Attachments = append(view.Attachments, fileView{AttachmentID: file.AttachmentID, Role: named{file.Role, roles}, FileName: file.FileName,
+		view.Attachments = append(view.Attachments, fileView{AttachmentID: file.AttachmentID, Role: file.Role, FileName: file.FileName,
 			ContentType: file.ContentType, UploadedAt: file.UploadedAt})
 	}
 	return view

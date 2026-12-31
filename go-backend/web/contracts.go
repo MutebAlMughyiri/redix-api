@@ -25,21 +25,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
-// contractFilter is one of Contracts' filters, by the name contracts.Kept keeps by, and its word.
-type contractFilter struct {
-	name, word string
-}
-
-// contractFilters are Contracts' filters, in the app's order: every contract, those overrun, those with no value.
-var contractFilters = []contractFilter{{"all", translations.ContractsFilterAll}, {"overrun", translations.ContractsFilterOverrun}, {"noValue", translations.ContractsFilterNoValue}}
-
 // stateFilter is Contracts' filter as the approved design draws it (redix-api #183): every contract, those past their value and those with no value
 // ones, each with how many, the one chosen.
 func (s contractsShown) stateFilter(p page) filter {
 	states := filter{id: "contracts.filterChoice", label: translations.CommonFilter}
-	for _, state := range contractFilters {
-		states.choices = append(states.choices, filterChoice{id: "contracts.filter." + state.name, name: "filter", value: state.name,
-			word: parts(p.words.Of(state.word), strconv.Itoa(s.counted[state.name])), chosen: state.name == s.filter})
+	for _, state := range contracts.Filters {
+		name := state.Name()
+		states.choices = append(states.choices, filterChoice{id: "contracts.filter." + name, name: "filter", value: name,
+			word: parts(p.words.Of(state.Word()), strconv.Itoa(s.counted[name])), chosen: state == s.filter})
 	}
 	return states
 }
@@ -49,7 +42,7 @@ func (s contractsShown) stateFilter(p page) filter {
 // next (redix-api #235).
 type contractsShown struct {
 	all     []contracts.View
-	filter  string
+	filter  contracts.ContractFilter
 	counted map[string]int
 	text    string
 	page    []contracts.View
@@ -106,12 +99,7 @@ func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contra
 	if err != nil {
 		return contractsShown{}, err
 	}
-	shown := contractsShown{all: all, filter: contractFilters[0].name, counted: contracts.Counted(all), text: strings.TrimSpace(query.Get("text"))}
-	for _, filter := range contractFilters {
-		if filter.name == query.Get("filter") {
-			shown.filter = filter.name
-		}
-	}
+	shown := contractsShown{all: all, filter: contracts.FilterIn(query), counted: contracts.Counted(all), text: strings.TrimSpace(query.Get("text"))}
 	shown.page, shown.next, err = pageIn(p.caller.Paging, contracts.Kept(all, query), "contracts", query)
 	return shown, err
 }

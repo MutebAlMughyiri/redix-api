@@ -26,8 +26,8 @@ import (
 type page struct {
 	words    words
 	language string
-	// theme is the appearance the person chose, light or dark, or "" for the system's (#175 D1).
-	theme  string
+	// theme is the appearance the person chose (#175 D1).
+	theme  theme
 	host   string
 	view   view
 	assets assets

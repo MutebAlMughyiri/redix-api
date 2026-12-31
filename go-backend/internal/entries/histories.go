@@ -138,29 +138,49 @@ func each[T historyLine](keep func(store.History) bool, lineOf func(store.Histor
 	}
 }
 
-// What a line of the account history says was done.
-var accountKinds = web.Enum{"accountCreated", "accountChanged", "accountDisabled", "accountEnabled", "accountDeleted", "custodianChanged", "transfer",
-	"entryIn", "entryOut", "check"}
+// AccountHistoryKind is what a line of the account history says was done (redix-api #168).
+type AccountHistoryKind int64
+
+// The kinds, in the order the API names them.
+const (
+	AccountCreated AccountHistoryKind = iota
+	AccountChanged
+	AccountDisabled
+	AccountEnabled
+	AccountDeleted
+	AccountCustodianChanged
+	AccountTransfer
+	AccountEntryIn
+	AccountEntryOut
+	AccountCheck
+)
+
+var accountKinds = web.Enum{"accountCreated", "accountChanged", "accountDisabled", "accountEnabled", "accountDeleted", "custodianChanged", "transfer", "entryIn", "entryOut", "check"}
+
+// MarshalJSON writes the kind by its name.
+func (k AccountHistoryKind) MarshalJSON() ([]byte, error) { return accountKinds.Write(int64(k)) }
+
+// Name is the kind by its name, as the API writes it and the web's words key it: "accountCreated".
+func (k AccountHistoryKind) Name() string { return accountKinds[k] }
 
 // AccountLine is a line of the account history, as the app's and the web's list it (redix-api #168).
 type AccountLine struct {
-	ID           int64         `json:"id"`
-	At           moment.Moment `json:"at"`
-	By           string        `json:"by"`
-	Kind         named         `json:"kind"`
-	Account      string        `json:"account"`
-	OtherAccount string        `json:"otherAccount"`
-	Amount       fixed.Number  `json:"amount"`
-	EntryKind    ledger.Kind   `json:"-"`
-	NameWas      string        `json:"nameWas"`
-	Custodian    string        `json:"custodian"`
+	ID           int64              `json:"id"`
+	At           moment.Moment      `json:"at"`
+	By           string             `json:"by"`
+	Kind         AccountHistoryKind `json:"kind"`
+	Account      string             `json:"account"`
+	OtherAccount string             `json:"otherAccount"`
+	Amount       fixed.Number       `json:"amount"`
+	EntryKind    ledger.Kind        `json:"-"`
+	NameWas      string             `json:"nameWas"`
+	Custodian    string             `json:"custodian"`
 }
 
 // IsEntry says whether the line is an entry's, money it brought into the account or took out of it: a transfer, a count or an account's change is
 // no entry's (findings row 727 of redix-api #225).
 func (l AccountLine) IsEntry() bool {
-	name := l.Kind.Name()
-	return name == "entryIn" || name == "entryOut"
+	return l.Kind == AccountEntryIn || l.Kind == AccountEntryOut
 }
 
 // MarshalJSON writes the line with its entry's kind on an entry's line alone: a transfer, a count or an account's change is no entry and has no
@@ -207,7 +227,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	keep := func(row store.History) bool {
 		_, isSeen := entryOf[row.RecordID]
 		isAccounts := slices.Contains([]string{"Accounts", "AccountCustodians", "Transfers", "Reconciliations"}, row.TableName)
-		if !isAccounts && !(row.TableName == "Entries" && row.Action == string(history.Approve) && isSeen) {
+		if !isAccounts && !(row.TableName == "Entries" && history.Action(row.Action) == history.Approve && isSeen) {
 			return false
 		}
 		if accountID == uuid.Nil {
@@ -262,51 +282,65 @@ func (records accountRecords) lineOf(row store.History, known facts, entryOf map
 	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
-		kinds := map[history.Action]string{history.Create: "accountCreated", history.Disable: "accountDisabled", history.Enable: "accountEnabled",
-			history.Delete: "accountDeleted"}
+		kinds := map[history.Action]AccountHistoryKind{history.Create: AccountCreated, history.Disable: AccountDisabled, history.Enable: AccountEnabled,
+			history.Delete: AccountDeleted}
 		kind, found := kinds[history.Action(row.Action)]
 		if !found {
-			kind = "accountChanged"
+			kind = AccountChanged
 		}
-		line.Kind, line.Account = one(accountKinds, kind), records.names[row.RecordID]
+		line.Kind, line.Account = kind, records.names[row.RecordID]
 		if history.Action(row.Action) == history.Update {
 			line.NameWas = valuesIn(row.Before).text("Name")
 		}
 	case "AccountCustodians":
-		line.Kind, line.Account, line.Custodian = one(accountKinds, "custodianChanged"), records.names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
+		line.Kind, line.Account, line.Custodian = AccountCustodianChanged, records.names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
 	case "Transfers":
 		transfer := records.transfers[row.RecordID]
-		line.Kind, line.Account, line.OtherAccount, line.Amount = one(accountKinds, "transfer"), records.names[transfer.FromAccountID], records.names[transfer.ToAccountID], transfer.Amount
+		line.Kind, line.Account, line.OtherAccount, line.Amount = AccountTransfer, records.names[transfer.FromAccountID], records.names[transfer.ToAccountID], transfer.Amount
 	case "Reconciliations":
-		line.Kind, line.Amount = one(accountKinds, "check"), records.checked[row.RecordID]
+		line.Kind, line.Amount = AccountCheck, records.checked[row.RecordID]
 	default:
 		entry := entryOf[row.RecordID]
-		line.Kind = one(accountKinds, "entryIn")
+		line.Kind = AccountEntryIn
 		if entry.Kind.Signed(entry.Amount) < 0 {
-			line.Kind = one(accountKinds, "entryOut")
+			line.Kind = AccountEntryOut
 		}
 		line.Account, line.Amount, line.EntryKind = records.names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), entry.Kind
 	}
 	return line
 }
 
-// What a line of the approval history says was decided.
+// ApprovalHistoryKind is what a line of the approval history says was decided (redix-api #167).
+type ApprovalHistoryKind int64
+
+// The decisions, in the order the API names them.
+const (
+	ApprovalApproved ApprovalHistoryKind = iota
+	ApprovalRejected
+)
+
 var approvalKinds = web.Enum{"approved", "rejected"}
+
+// MarshalJSON writes the decision by its name.
+func (k ApprovalHistoryKind) MarshalJSON() ([]byte, error) { return approvalKinds.Write(int64(k)) }
+
+// Name is the decision by its name, as the API writes it and the web's words key it: "approved".
+func (k ApprovalHistoryKind) Name() string { return approvalKinds[k] }
 
 // ApprovalLine is a decision in the approval history, as the app's and the web's list it (redix-api #167).
 type ApprovalLine struct {
-	ID     int64         `json:"id"`
-	At     moment.Moment `json:"at"`
-	By     string        `json:"by"`
-	Kind   named         `json:"kind"`
-	Table  string        `json:"table"`
-	Party  string        `json:"party"`
-	Amount fixed.Number  `json:"amount"`
-	Reason string        `json:"reason"`
+	ID     int64               `json:"id"`
+	At     moment.Moment       `json:"at"`
+	By     string              `json:"by"`
+	Kind   ApprovalHistoryKind `json:"kind"`
+	Table  string              `json:"table"`
+	Party  string              `json:"party"`
+	Amount fixed.Number        `json:"amount"`
+	Reason string              `json:"reason"`
 }
 
 // IsApproved says whether the decision approved its entry, rather than rejecting it.
-func (l ApprovalLine) IsApproved() bool { return l.Kind.Name() == "approved" }
+func (l ApprovalLine) IsApproved() bool { return l.Kind == ApprovalApproved }
 
 func (l ApprovalLine) holds(text string) bool {
 	return spelling.Holds(text, l.Amount, l.By, l.Table, l.Party, l.Reason)
@@ -326,7 +360,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	var decisions []store.EntryDecision
 	decidedOf := func(about []store.Entry) error {
 		for _, entry := range about {
-			if (chosenErr != nil || entry.Kind.Name() == ledger.Kind(chosen).Name()) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
+			if (chosenErr != nil || entry.Kind.SentAs() == ledger.Kind(chosen).SentAs()) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
 				entryOf[entry.ID] = entry
 			}
 		}
@@ -340,10 +374,10 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	}
 	return page(caller.Paging.Size, query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
-		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{0, approvalKinds}, Table: known.tableNameOf(entry),
+		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: ApprovalApproved, Table: known.tableNameOf(entry),
 			Party: known.supplierOf(entry).Name, Amount: entry.Amount}
 		if history.Action(row.Action) == history.Reject {
-			line.Kind.value, line.Reason = 1, reasonOf(decisions, entry.ID, row.At)
+			line.Kind, line.Reason = ApprovalRejected, reasonOf(decisions, entry.ID, row.At)
 		}
 		return line
 	}))

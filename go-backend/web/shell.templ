@@ -29,8 +29,8 @@ templ document(p page) {
 	<html
 		lang={ p.language }
 		dir={ p.direction() }
-		if p.theme != "" {
-			data-theme={ p.theme }
+		if p.theme != themeSystem {
+			data-theme={ p.theme.name() }
 		}
 	>
 		<head>

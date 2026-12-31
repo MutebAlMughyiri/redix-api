@@ -16,24 +16,17 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
-
-// approvalFilter is one of Approvals' filters, as the app's: its name, its word, and the kind of entry it keeps, every kind for "".
-type approvalFilter struct{ name, word, kind string }
-
-// approvalFilters are Approvals' filters, in the app's order: everything, purchases, contractor payments.
-var approvalFilters = []approvalFilter{{"all", translations.ApprovalsAll, ""}, {"purchases", translations.ApprovalsPurchases, ledger.Purchase.Name()},
-	{"contractorPayments", translations.ApprovalsContractorPayments, ledger.ContractorPayment.Name()}}
 
 // kindFilter is Approvals' kind filter as the approved design draws it (redix-api #183): everything, purchases and contractor payments, each
 // with how many wait, as entries.PendingCounted counts them for the app too (redix-api #235 D7), the one chosen.
 func (a approvals) kindFilter(p page) filter {
 	kinds := filter{id: "approvals.filterChoice", label: translations.EntriesKind}
-	for _, kind := range approvalFilters {
-		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + kind.name, name: "filter", value: kind.name,
-			word: parts(p.words.Of(kind.word), strconv.Itoa(a.counted[kind.name])), chosen: kind == a.filter})
+	for _, kind := range entries.ApprovalsFilters {
+		name := kind.Name()
+		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + name, name: "filter", value: name,
+			word: parts(p.words.Of(kind.Word()), strconv.Itoa(a.counted[name])), chosen: kind == a.filter})
 	}
 	return kinds
 }
@@ -43,9 +36,10 @@ func (a approvals) kindFilter(p page) filter {
 func approvalKindFilter(p page, shown history) filter {
 	kinds := filter{id: "approvalHistory.kindChoice", label: translations.EntriesKind, choices: []filterChoice{{id: "approvalHistory.all", name: "kind", word: p.words.Of(translations.HistoryAll),
 		chosen: shown.query.Get("kind") == ""}}}
-	for _, kind := range approvalFilters[1:] {
-		kinds.choices = append(kinds.choices, filterChoice{id: "approvalHistory.kind." + kind.kind, name: "kind", value: kind.kind, word: p.words.Of(kind.word),
-			chosen: shown.query.Get("kind") == kind.kind})
+	for _, filter := range entries.ApprovalsFilters[1:] {
+		kind := filter.Kind().Name()
+		kinds.choices = append(kinds.choices, filterChoice{id: "approvalHistory.kind." + kind, name: "kind", value: kind, word: p.words.Of(filter.Word()),
+			chosen: shown.query.Get("kind") == kind})
 	}
 	return kinds
 }
@@ -53,7 +47,7 @@ func approvalKindFilter(p page, shown history) filter {
 // approvals holds what Approvals shows: the filter and the search chosen, how many wait that each filter keeps, and the page of what the filter
 // and the search keep that is drawn, oldest first, with the mark that asks the next (redix-api #235).
 type approvals struct {
-	filter  approvalFilter
+	filter  entries.ApprovalsFilter
 	text    string
 	counted map[string]int
 	page    []entries.Pending
@@ -67,12 +61,7 @@ func (s site) approvalsOf(ctx context.Context, p page, query url.Values) (approv
 	if err != nil {
 		return approvals{}, err
 	}
-	shown := approvals{filter: approvalFilters[0], text: strings.TrimSpace(query.Get("text")), counted: entries.PendingCounted(waiting)}
-	for _, filter := range approvalFilters {
-		if filter.name == query.Get("filter") {
-			shown.filter = filter
-		}
-	}
+	shown := approvals{filter: entries.ApprovalsFilterIn(query), text: strings.TrimSpace(query.Get("text")), counted: entries.PendingCounted(waiting)}
 	shown.page, shown.next, err = pageIn(p.caller.Paging, entries.PendingKept(waiting, query), "approvals", query)
 	return shown, err
 }

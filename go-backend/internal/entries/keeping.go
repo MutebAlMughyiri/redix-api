@@ -89,7 +89,7 @@ func linksOf(c changes.Change, entryID, accountID, methodID, supplierID uuid.UUI
 // sendOff records that entry was sent for approval and, when tellDeciders, tells whoever decides entries in its project, the sender told
 // nothing of their own act (notifications.Tell).
 func sendOff(c changes.Change, entry store.Entry, tellDeciders bool) error {
-	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: submitted, UserID: c.Actor, At: c.Now}); err != nil || !tellDeciders {
+	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: ledger.SubmittedBy, UserID: c.Actor, At: c.Now}); err != nil || !tellDeciders {
 		return err
 	}
 	deciders, err := c.Q.HoldersOf(c.Ctx, store.HoldersOfParams{ProjectID: c.ProjectID, Permission: string(access.ApproveEntries)})

@@ -113,21 +113,45 @@ func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.
 	return book.Bytes()
 }
 
-// FileType is a report file's media type and its name's extension, a PDF's or a workbook's: the one place both are decided, for every report
-// file either door hands (findings row 388).
-func FileType(isPdf bool) (contentType, extension string) {
-	if isPdf {
-		return pdfType, ".pdf"
-	}
-	return statement.WorkbookType, ".xlsx"
+// Format is what a report's file is (UC-053, redix-api #171): a PDF, or a workbook Excel opens.
+type Format int64
+
+// The formats, in the app's order.
+const (
+	PDF Format = iota
+	Workbook
+)
+
+// formats is each format's part of a file's address, its name in an element's id, its word, its media type and its file name's extension: the
+// one place they are decided, for every report file either door hands (findings row 388).
+var formats = [...]struct{ path, name, word, contentType, extension string }{
+	PDF:      {"pdf", "pdf", translations.ReportsPdf, pdfType, ".pdf"},
+	Workbook: {"xlsx", "excel", translations.ReportsExcel, statement.WorkbookType, ".xlsx"},
+}
+
+// Formats are a report's files, in the app's order: its PDF, then its Excel.
+var Formats = []Format{PDF, Workbook}
+
+// Path is the format's part of a file's address: "pdf".
+func (f Format) Path() string { return formats[f].path }
+
+// Name is the format's name in an element's id: "excel".
+func (f Format) Name() string { return formats[f].name }
+
+// Word is the key of the format's word.
+func (f Format) Word() string { return formats[f].word }
+
+// FileType is the format's media type and its file name's extension.
+func (f Format) FileType() (contentType, extension string) {
+	return formats[f].contentType, formats[f].extension
 }
 
 // ReportFileOf is an item's or a contract's report as a PDF, or as a workbook of c's project whose «المرفق» cells open their receipts by links
 // on the address r came to: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the
 // database's, typst's or the workbook's. It says words' Arabic.
-func ReportFileOf(r *http.Request, c changes.Change, words translations.Book, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, error) {
+func ReportFileOf(r *http.Request, c changes.Change, words translations.Book, typst statement.Typst, links attachments.Links, report entries.ItemReport, format Format) ([]byte, error) {
 	says := reportWordsOf(words)
-	if isPdf {
+	if format == PDF {
 		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil, says))}})
 	}
 	project, err := c.Q.ProjectWithID(c.Ctx, c.ProjectID)

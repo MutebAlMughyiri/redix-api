@@ -5,7 +5,6 @@ package entries
 
 import (
 	"cmp"
-	"slices"
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -13,38 +12,142 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// What a line of the project history is filtered under (R5), then what a line of one's own history is.
+// HistoryArea is what a line of the project history is filtered under (R5), then what a line of one's own history is (UC-069).
+type HistoryArea int64
+
+// The areas, in the order the API names them.
+const (
+	AreaEntries HistoryArea = iota
+	AreaAccounts
+	AreaSuppliers
+	AreaStructure
+	AreaProject
+	AreaPeople
+	AreaSignIn
+	AreaBiometrics
+	AreaDetails
+)
+
 var areas = web.Enum{"entries", "accounts", "suppliers", "structure", "project", "people", "signIn", "biometrics", "details"}
 
-// What a line of the project history says was done (D5).
-var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "drafted", "sent", "approved", "rejected", "restored", "registered",
-	"closed", "attached", "given", "taken", "issued", "archived", "retrieved"}
+// MarshalJSON writes the area by its name.
+func (v HistoryArea) MarshalJSON() ([]byte, error) { return areas.Write(int64(v)) }
 
-// What a line of the project history says it was done to (D5).
-var thingNames = web.Enum{"entry", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
-	"contract", "contractDocument", "category", "item", "table", "column", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document",
-	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
+// Name is the area by its name, as the API writes it and the web's words key it: "entries".
+func (v HistoryArea) Name() string { return areas[v] }
 
-// What a line of one's own history says happened to one's login (R6).
+// HistoryAction is what a line of the project history says was done (D5).
+type HistoryAction int64
+
+// The actions, in the order the API names them.
+const (
+	ActionCreated HistoryAction = iota
+	ActionChanged
+	ActionDeleted
+	ActionDisabled
+	ActionEnabled
+	ActionDrafted
+	ActionSent
+	ActionApproved
+	ActionRejected
+	ActionRestored
+	ActionRegistered
+	ActionClosed
+	ActionAttached
+	ActionGiven
+	ActionTaken
+	ActionIssued
+	ActionArchived
+	ActionRetrieved
+)
+
+var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "drafted", "sent", "approved", "rejected", "restored", "registered", "closed", "attached", "given", "taken", "issued", "archived", "retrieved"}
+
+// MarshalJSON writes the action by its name.
+func (v HistoryAction) MarshalJSON() ([]byte, error) { return actions.Write(int64(v)) }
+
+// Name is the action by its name, as the API writes it and the web's words key it: "created".
+func (v HistoryAction) Name() string { return actions[v] }
+
+// HistoryThing is what a line of the project history says it was done to (D5).
+type HistoryThing int64
+
+// The things, in the order the API names them.
+const (
+	ThingEntry HistoryThing = iota
+	ThingFile
+	ThingAccount
+	ThingCustody
+	ThingTransfer
+	ThingReconciliation
+	ThingPaymentMethod
+	ThingSupplier
+	ThingContract
+	ThingContractDocument
+	ThingCategory
+	ThingItem
+	ThingTable
+	ThingColumn
+	ThingColumnChoice
+	ThingProject
+	ThingProjectLocation
+	ThingUnit
+	ThingTimeZone
+	ThingDocument
+	ThingPeriodicReport
+	ThingPermission
+	ThingPerson
+	ThingRoleName
+	ThingPermissionRequest
+	ThingTableSight
+	ThingJoinRequest
+)
+
+var thingNames = web.Enum{"entry", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier", "contract", "contractDocument", "category", "item", "table", "column", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document", "periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
+
+// MarshalJSON writes the thing by its name.
+func (v HistoryThing) MarshalJSON() ([]byte, error) { return thingNames.Write(int64(v)) }
+
+// Name is the thing by its name, as the API writes it and the web's words key it: "entry".
+func (v HistoryThing) Name() string { return thingNames[v] }
+
+// LoginHistoryKind is what a line of one's own history says happened to one's login (R6).
+type LoginHistoryKind int64
+
+// The kinds, in the order the API names them.
+const (
+	LoginSignIn LoginHistoryKind = iota
+	LoginFingerprint
+	LoginGoogle
+	LoginSignOut
+	LoginBiometricsOn
+	LoginBiometricsOff
+	LoginCreated
+	LoginChanged
+)
+
 var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometricsOn", "biometricsOff", "created", "changed"}
 
-// one is the value of enum named name.
-func one(enum web.Enum, name string) named { return named{int64(slices.Index(enum, name)), enum} }
+// MarshalJSON writes the kind by its name.
+func (v LoginHistoryKind) MarshalJSON() ([]byte, error) { return loginKinds.Write(int64(v)) }
+
+// Name is the kind by its name, as the API writes it and the web's words key it: "signIn".
+func (v LoginHistoryKind) Name() string { return loginKinds[v] }
 
 // actionOf is what a line of action says was done; a Create is said as its thing says it (an entry's is a draft, a report's is issued).
-var actionOf = map[history.Action]string{history.Create: "created", history.Update: "changed", history.Delete: "deleted", history.Disable: "disabled",
-	history.Enable: "enabled", history.Submit: "sent", history.Approve: "approved", history.Reject: "rejected", history.Restore: "restored",
-	history.RegisterProject: "registered", history.ApproveProject: "approved", history.RejectProject: "rejected", history.CloseProject: "closed",
-	history.Attach: "attached", history.Give: "given", history.Take: "taken", history.Archive: "archived", history.Retrieve: "retrieved"}
+var actionOf = map[history.Action]HistoryAction{history.Create: ActionCreated, history.Update: ActionChanged, history.Delete: ActionDeleted, history.Disable: ActionDisabled,
+	history.Enable: ActionEnabled, history.Submit: ActionSent, history.Approve: ActionApproved, history.Reject: ActionRejected, history.Restore: ActionRestored,
+	history.RegisterProject: ActionRegistered, history.ApproveProject: ActionApproved, history.RejectProject: ActionRejected, history.CloseProject: ActionClosed,
+	history.Attach: ActionAttached, history.Give: ActionGiven, history.Take: ActionTaken, history.Archive: ActionArchived, history.Retrieve: ActionRetrieved}
 
 // thing is what a History table's record is in the project history: what a line calls it and the kind it is filtered under; the tables whose
 // line stands for its line when the same request wrote one (R2); what its actions are said as where actionOf does not say them so; who may
 // see its lines (R3); and how a line names it, from what History knows of it (R4).
 type thing struct {
-	name     string
-	area     string
+	name     HistoryThing
+	area     HistoryArea
 	owners   []string
-	saidAs   map[history.Action]string
+	saidAs   map[history.Action]HistoryAction
 	seen     func(sight, values) bool
 	describe func(*described, values, knowledge)
 }
@@ -54,40 +157,40 @@ var always = []string{""}
 
 // things lists every History table a project's lines are of; a table missing here shows nothing.
 var things = map[string]thing{
-	"Entries":             {name: "entry", area: "entries", saidAs: map[history.Action]string{history.Create: "drafted"}, seen: sight.entry, describe: entry},
-	"EntryTables":         {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryAccounts":       {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryPaymentMethods": {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntrySuppliers":      {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryAttachments":    {name: "file", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: fileOfEntry},
-	"Attachments":         {name: "file", area: "entries", owners: always, seen: sight.everyone, describe: nameIn("FileName")},
-	"Accounts":            {name: "account", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
-	"AccountCustodians":   {name: "custody", area: "accounts", owners: []string{"Accounts"}, seen: sight.everyone, describe: custody},
-	"Transfers":           {name: "transfer", area: "accounts", seen: sight.everyone, describe: transfer},
-	"Reconciliations":     {name: "reconciliation", area: "accounts", seen: sight.everyone, describe: nothing},
-	"PaymentMethods":      {name: "paymentMethod", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
-	"Suppliers":           {name: "supplier", area: "suppliers", seen: sight.everyone, describe: nameIn("Name")},
-	"Contracts":           {name: "contract", area: "suppliers", seen: sight.everyone, describe: contract},
-	"ContractAttachments": {name: "contractDocument", area: "suppliers", owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
-	"Categories":          {name: "category", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
-	"Items":               {name: "item", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: item},
-	"ItemTables":          {name: "table", area: "structure", owners: []string{"Items"}, seen: sight.table, describe: itemTable},
-	"ProjectColumns":      {name: "column", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
-	"ColumnChoices": {name: "columnChoice", area: "structure", owners: []string{"ProjectColumns"}, seen: sight.everyone,
+	"Entries":             {name: ThingEntry, area: AreaEntries, saidAs: map[history.Action]HistoryAction{history.Create: ActionDrafted}, seen: sight.entry, describe: entry},
+	"EntryTables":         {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntryAccounts":       {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntryPaymentMethods": {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntrySuppliers":      {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntryAttachments":    {name: ThingFile, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: fileOfEntry},
+	"Attachments":         {name: ThingFile, area: AreaEntries, owners: always, seen: sight.everyone, describe: nameIn("FileName")},
+	"Accounts":            {name: ThingAccount, area: AreaAccounts, seen: sight.everyone, describe: nameIn("Name")},
+	"AccountCustodians":   {name: ThingCustody, area: AreaAccounts, owners: []string{"Accounts"}, seen: sight.everyone, describe: custody},
+	"Transfers":           {name: ThingTransfer, area: AreaAccounts, seen: sight.everyone, describe: transfer},
+	"Reconciliations":     {name: ThingReconciliation, area: AreaAccounts, seen: sight.everyone, describe: nothing},
+	"PaymentMethods":      {name: ThingPaymentMethod, area: AreaAccounts, seen: sight.everyone, describe: nameIn("Name")},
+	"Suppliers":           {name: ThingSupplier, area: AreaSuppliers, seen: sight.everyone, describe: nameIn("Name")},
+	"Contracts":           {name: ThingContract, area: AreaSuppliers, seen: sight.everyone, describe: contract},
+	"ContractAttachments": {name: ThingContractDocument, area: AreaSuppliers, owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
+	"Categories":          {name: ThingCategory, area: AreaStructure, seen: sight.everyone, describe: nameIn("Name")},
+	"Items":               {name: ThingItem, area: AreaStructure, owners: []string{"Projects"}, seen: sight.everyone, describe: item},
+	"ItemTables":          {name: ThingTable, area: AreaStructure, owners: []string{"Items"}, seen: sight.table, describe: itemTable},
+	"ProjectColumns":      {name: ThingColumn, area: AreaStructure, owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
+	"ColumnChoices": {name: ThingColumnChoice, area: AreaStructure, owners: []string{"ProjectColumns"}, seen: sight.everyone,
 		describe: partOf("ProjectColumns", "ColumnId")},
-	"Projects":         {name: "project", area: "project", seen: sight.everyone, describe: nameIn("Name")},
-	"Units":            {name: "unit", area: "project", seen: sight.everyone, describe: nameIn("Name")},
-	"ProjectTimeZones": {name: "timeZone", area: "project", seen: sight.everyone, describe: nameIn("TimeZone")},
-	"Documents":        {name: "document", area: "project", seen: sight.everyone, describe: nameIn("Name")},
-	"PeriodicReports": {name: "periodicReport", area: "project", saidAs: map[history.Action]string{history.Create: "issued"}, seen: sight.reports,
+	"Projects":         {name: ThingProject, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
+	"Units":            {name: ThingUnit, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
+	"ProjectTimeZones": {name: ThingTimeZone, area: AreaProject, seen: sight.everyone, describe: nameIn("TimeZone")},
+	"Documents":        {name: ThingDocument, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
+	"PeriodicReports": {name: ThingPeriodicReport, area: AreaProject, saidAs: map[history.Action]HistoryAction{history.Create: ActionIssued}, seen: sight.reports,
 		describe: periodicReport},
-	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.seesUsers, describe: permission},
-	"InactiveMembers":    {name: "person", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: person},
-	"ProjectRoleNames":   {name: "roleName", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: roleName},
-	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: tableSight},
-	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[history.Action]string{history.Create: "sent"}, seen: sight.seesUsers,
+	"ProjectPermissions": {name: ThingPermission, area: AreaPeople, owners: []string{"Projects"}, seen: sight.seesUsers, describe: permission},
+	"InactiveMembers":    {name: ThingPerson, area: AreaPeople, owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: person},
+	"ProjectRoleNames":   {name: ThingRoleName, area: AreaPeople, owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: roleName},
+	"UntickedTables":     {name: ThingTableSight, area: AreaPeople, owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: tableSight},
+	"PermissionRequests": {name: ThingPermissionRequest, area: AreaPeople, saidAs: map[history.Action]HistoryAction{history.Create: ActionSent}, seen: sight.seesUsers,
 		describe: person},
-	"JoinRequests": {name: "joinRequest", area: "people", saidAs: map[history.Action]string{history.Create: "sent"}, seen: sight.seesUsers, describe: person},
+	"JoinRequests": {name: ThingJoinRequest, area: AreaPeople, saidAs: map[history.Action]HistoryAction{history.Create: ActionSent}, seen: sight.seesUsers, describe: person},
 }
 
 // described is what a line says of its record (D5): its name, what else it is about, its amount (0 for none), the accounts money went between,
@@ -179,9 +282,12 @@ func tableSight(d *described, record values, known knowledge) {
 }
 
 // loginKind is what a line of a login says happened to it, and the kind of one's history it is filtered under.
-type loginKind struct{ kind, area string }
+type loginKind struct {
+	kind LoginHistoryKind
+	area HistoryArea
+}
 
-var loginKindOf = map[history.Action]loginKind{history.SignIn: {"signIn", "signIn"}, history.SignInByFingerprint: {"fingerprint", "signIn"},
-	history.SignInByGoogle: {"google", "signIn"}, history.SignOut: {"signOut", "signIn"},
-	history.TurnOnBiometrics: {"biometricsOn", "biometrics"}, history.TurnOffBiometrics: {"biometricsOff", "biometrics"}, history.Create: {"created", "details"},
-	history.Update: {"changed", "details"}}
+var loginKindOf = map[history.Action]loginKind{history.SignIn: {LoginSignIn, AreaSignIn}, history.SignInByFingerprint: {LoginFingerprint, AreaSignIn},
+	history.SignInByGoogle: {LoginGoogle, AreaSignIn}, history.SignOut: {LoginSignOut, AreaSignIn},
+	history.TurnOnBiometrics: {LoginBiometricsOn, AreaBiometrics}, history.TurnOffBiometrics: {LoginBiometricsOff, AreaBiometrics}, history.Create: {LoginCreated, AreaDetails},
+	history.Update: {LoginChanged, AreaDetails}}
