@@ -13,14 +13,13 @@ import (
 
 // Routes are UC-073's: taking a project's archive and retrieving one.
 type Routes struct {
-	database db.DB
-	writer   changes.Writer
+	writer changes.Writer
 }
 
 // Map routes the archive, for whoever holds ArchiveProject, and the retrieve, for whoever holds RetrieveProject (redix-api #208 R3); a finished
 // project is archived, never retrieved (R17).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+	s := Routes{writer: changes.Writer{Database: database, Clock: clock}}
 	// Downloads the project's archive: one JSON file holding every row of the project, read at one moment, for whoever sees every table.
 	router.Handle("GET", "/projects/{projectId:guid}/archive/json", gate.Needs(access.ArchiveProject, access.Whole(s.archive)))
 	// Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction. With

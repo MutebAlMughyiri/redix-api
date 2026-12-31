@@ -56,7 +56,7 @@ func (s Routes) archive(w http.ResponseWriter, r *http.Request, caller access.Ca
 // Take is projectID's archive taken by caller through writer's database and clock, the file the API hands over, with the project's name
 // (AC-58.1); a History line, Archive, names who took it (R15).
 func Take(ctx context.Context, writer changes.Writer, projectID uuid.UUID, caller access.Caller) ([]byte, string, error) {
-	archived, err := Routes{database: writer.Database, writer: writer}.taken(ctx, projectID, caller.UserID)
+	archived, err := taken(ctx, writer, projectID, caller.UserID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -68,21 +68,21 @@ func Take(ctx context.Context, writer changes.Writer, projectID uuid.UUID, calle
 	return content, archived.Project.Name, err
 }
 
-// taken is the archive of projectID taken by userID, its rows read in one snapshot.
-func (s Routes) taken(ctx context.Context, projectID, userID uuid.UUID) (file, error) {
-	archived := file{Format: format, Version: version, Project: named{ID: projectID}, ArchivedAt: moment.Of(s.writer.Clock.Now()), ArchivedBy: named{ID: userID},
+// taken is the archive of projectID taken by userID through writer's database and clock, its rows read in one snapshot.
+func taken(ctx context.Context, writer changes.Writer, projectID, userID uuid.UUID) (file, error) {
+	archived := file{Format: format, Version: version, Project: named{ID: projectID}, ArchivedAt: moment.Of(writer.Clock.Now()), ArchivedBy: named{ID: userID},
 		Tables: map[string][]row{}}
-	release, err := s.database.Release(ctx)
+	release, err := writer.Database.Release(ctx)
 	if err != nil {
 		return file{}, err
 	}
 	archived.Release = release
-	archivedBy, err := s.database.Queries().UserWithID(ctx, userID)
+	archivedBy, err := writer.Database.Queries().UserWithID(ctx, userID)
 	if err != nil {
 		return file{}, err
 	}
 	archived.ArchivedBy.Name = archivedBy.DisplayName
-	snapshot, err := s.database.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	snapshot, err := writer.Database.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return file{}, err
 	}

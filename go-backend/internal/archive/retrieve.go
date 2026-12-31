@@ -53,12 +53,11 @@ func (s Routes) retrieve(w http.ResponseWriter, r *http.Request, caller access.C
 // preview, what it would do, changing nothing (AC-58.2). A file that is no archive is notAnArchive, one of a newer release newerArchive (400),
 // one of another project archiveOfAnotherProject (409, naming it), and nothing is saved (AC-58.5).
 func Retrieve(ctx context.Context, writer changes.Writer, projectID uuid.UUID, caller access.Caller, content []byte, preview bool) (Retrieval, error) {
-	s := Routes{database: writer.Database, writer: writer}
 	archived, err := opened(content)
 	if err != nil {
 		return Retrieval{}, err
 	}
-	release, err := s.database.Release(ctx)
+	release, err := writer.Database.Release(ctx)
 	switch {
 	case err != nil:
 		return Retrieval{}, err
@@ -78,14 +77,14 @@ func Retrieve(ctx context.Context, writer changes.Writer, projectID uuid.UUID, c
 		after[part] = int64(len(rows[part]))
 	}
 	if preview {
-		now, err := s.counted(ctx, projectID)
+		now, err := counted(ctx, writer.Database, projectID)
 		return Retrieval{ArchivedAt: archived.ArchivedAt, ArchivedBy: archived.ArchivedBy.Name, Now: now, After: after}, err
 	}
-	err = s.database.InSQL(ctx, func(tx *sql.Tx, q *store.Queries) error {
+	err = writer.Database.InSQL(ctx, func(tx *sql.Tx, q *store.Queries) error {
 		if err := override(ctx, tx, projectID, rows); err != nil {
 			return err
 		}
-		c := changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: caller.UserID, Now: moment.Of(s.writer.Clock.Now())}
+		c := changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: caller.UserID, Now: moment.Of(writer.Clock.Now())}
 		return c.Record(history.Retrieve, "Projects", projectID, nil, map[string]any{"ArchivedAt": archived.ArchivedAt, "ArchivedByUserId": archived.ArchivedBy.ID})
 	})
 	return Retrieval{ArchivedAt: archived.ArchivedAt, After: after}, err
@@ -219,13 +218,13 @@ func put(ctx context.Context, tx *sql.Tx, table string, r row, columns map[strin
 	return err
 }
 
-// counted is how many of each part the project holds now.
-func (s Routes) counted(ctx context.Context, projectID uuid.UUID) (map[string]int64, error) {
+// counted is how many of each part the project holds now in database.
+func counted(ctx context.Context, database db.DB, projectID uuid.UUID) (map[string]int64, error) {
 	counts := map[string]int64{}
 	for _, part := range Parts {
 		t := tablesByName[part]
 		var count int64
-		if err := s.database.Read.QueryRowContext(ctx, "SELECT count(*) FROM "+t.name+" WHERE "+t.scope, sql.Named("project", projectID)).Scan(&count); err != nil {
+		if err := database.Read.QueryRowContext(ctx, "SELECT count(*) FROM "+t.name+" WHERE "+t.scope, sql.Named("project", projectID)).Scan(&count); err != nil {
 			return nil, err
 		}
 		counts[part] = count
