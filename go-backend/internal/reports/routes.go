@@ -190,11 +190,7 @@ func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Cal
 
 // vatStatement reads the VAT statement of the period the query names.
 func (s Routes) vatStatement(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	from, to, err := VatPeriodOf(r.URL.Query())
-	var vat entries.VatStatement
-	if err == nil {
-		vat, err = entries.VatStatementOf(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, from, to)
-	}
+	vat, err := VatOf(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, r.URL.Query())
 	view := vatStatementView{Expenses: []vatExpense{}, Count: len(vat.Expenses), Total: vat.Total(), WithoutFiles: vat.WithoutFiles()}
 	if err == nil {
 		view.EntryMissingAFile, err = EntryMissingAFile(vat, s.folder)

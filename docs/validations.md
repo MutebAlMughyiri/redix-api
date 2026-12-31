@@ -252,7 +252,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidPeriod` (400) | a period that ends before it starts, or after two years less a day (the owner, 31 Dec 2026, redix-api #225 row 689) | «تنتهي الفترة قبل أن تبدأ، أو تزيد على سنتين.» (`reports.invalidPeriod`) | `reports.VatPeriodOf`, `reports.LastVatDay` | vat_statement_screen.dart: the To picker ends at that day | vat.templ, `vat.to`'s `min` and `max` | D18, D19, #225 row 689 |
+| `invalidPeriod` (400) | a period that ends before it starts, or after two years less a day (the owner, 31 Dec 2026, redix-api #225 row 689) | «تنتهي الفترة قبل أن تبدأ، أو تزيد على سنتين.» (`reports.invalidPeriod`) | `reports.VatOf`, `reports.LastVatDay` | vat_statement_screen.dart: the To picker ends at that day | vat.templ, `vat.to`'s `min` and `max` | D18, D19, #225 row 689 |
 
 ## Dropped
 

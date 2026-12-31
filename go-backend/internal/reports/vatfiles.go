@@ -81,11 +81,7 @@ func uniqueName(name string, taken map[string]bool) string {
 // not kept, is answered before the ZIP begins; a file that fails once it has begun stops the ZIP short of its directory, which no program opens
 // as a ZIP, and is logged.
 func SendVatFiles(w http.ResponseWriter, r *http.Request, c changes.Change, folder string) {
-	from, to, err := VatPeriodOf(r.URL.Query())
-	var vat entries.VatStatement
-	if err == nil {
-		vat, err = entries.VatStatementOf(c, from, to)
-	}
+	vat, err := VatOf(c, r.URL.Query())
 	var files []vatFile
 	var missing int64
 	if err == nil {
@@ -97,7 +93,7 @@ func SendVatFiles(w http.ResponseWriter, r *http.Request, c changes.Change, fold
 	if changes.Answered(w, r, err) {
 		return
 	}
-	web.Keep(w, "application/zip", vatFileName(from, to, ".zip"))
+	web.Keep(w, "application/zip", vatFileName(vat.First, vat.Last, ".zip"))
 	archive := zip.NewWriter(w)
 	for _, file := range files {
 		if err := zipped(archive, file); err != nil {

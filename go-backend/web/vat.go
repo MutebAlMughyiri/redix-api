@@ -5,6 +5,7 @@ package web
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -25,11 +26,10 @@ import (
 // The VAT refund page, opened from More's «استرداد ضريبة القيمة المضافة» as the app's from Project settings (the owner, 28 Dec 2026, redix-app
 // #113): a period chosen by its days, or by a quarter of a year, its approved expenses, and their workbook and files, read only.
 
-// vatShown is the VAT refund page as its query asks it: the year whose quarters its buttons fill, the period, the statement of the period, and
-// why the period could not be read or its files not be taken, "" while they can.
+// vatShown is the VAT refund page as its query asks it: the year whose quarters its buttons fill, the statement of the period, its first and last
+// day, and why the period could not be read or its files not be taken, "" while they can.
 type vatShown struct {
 	year         int
-	from, to     time.Time
 	vat          entries.VatStatement
 	refusal      string
 	filesRefusal string
@@ -48,20 +48,20 @@ func (s site) vatTab(r *http.Request, p page) (templ.Component, error) {
 	}
 	shown, err := s.vatShownOf(r, p, query)
 	shown.year, _ = strconv.Atoi(query.Get("year"))
-	shown.year = cmp.Or(shown.year, shown.from.Year(), today.Year())
+	shown.year = cmp.Or(shown.year, shown.vat.First.Year(), today.Year())
 	return vatPage(p, shown, years(p.project.StartDate.Year(), today.Year())), err
 }
 
-// vatShownOf is the statement of the period query names, through the rules the app's routes answer (reports.VatPeriodOf,
-// reports.EntryMissingAFile): a reversed or unreadable period said as invalidPeriod, and a file not kept as the entry whose file it is.
+// vatShownOf is the statement of the period query names, through the rules the app's routes answer (reports.VatOf, reports.EntryMissingAFile):
+// a reversed or unreadable period said as invalidPeriod, and a file not kept as the entry whose file it is.
 func (s site) vatShownOf(r *http.Request, p page, query url.Values) (vatShown, error) {
-	from, to, err := reports.VatPeriodOf(query)
-	shown := vatShown{from: from, to: to}
-	if err != nil {
+	vat, err := reports.VatOf(changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID}, query)
+	shown := vatShown{vat: vat}
+	if errors.As(err, new(changes.Refusal)) {
 		shown.refusal = p.words.Of("reports.invalidPeriod")
 		return shown, nil
 	}
-	if shown.vat, err = entries.VatStatementOf(changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID}, from, to); err != nil {
+	if err != nil {
 		return shown, err
 	}
 	missing, err := reports.EntryMissingAFile(shown.vat, s.AttachmentsFolder)
@@ -91,7 +91,7 @@ func years(first, last int) []int {
 
 // yearAddress is the page with year's quarters on its buttons, the period kept.
 func (shown vatShown) yearAddress(year int) string {
-	return "/tab/vat?" + url.Values{"year": {strconv.Itoa(year)}, "from": {shown.from.Format(time.DateOnly)}, "to": {shown.to.Format(time.DateOnly)}}.Encode()
+	return "/tab/vat?" + url.Values{"year": {strconv.Itoa(year)}, "from": {shown.vat.First.Format(time.DateOnly)}, "to": {shown.vat.Last.Format(time.DateOnly)}}.Encode()
 }
 
 // quarterAddress is the page of quarter, 1 to 4, of the year shown.
@@ -102,12 +102,12 @@ func (shown vatShown) quarterAddress(quarter int) string {
 // isQuarter says whether the period shown is quarter, 1 to 4, of the year shown.
 func (shown vatShown) isQuarter(quarter int) bool {
 	asked := quarterQuery(time.Date(shown.year, 1, 1, 0, 0, 0, 0, time.UTC), quarter)
-	return asked.Get("from") == shown.from.Format(time.DateOnly) && asked.Get("to") == shown.to.Format(time.DateOnly)
+	return asked.Get("from") == shown.vat.First.Format(time.DateOnly) && asked.Get("to") == shown.vat.Last.Format(time.DateOnly)
 }
 
 // fileAddress is where the statement shown is taken as format, xlsx or zip.
 func (shown vatShown) fileAddress(p page, format string) string {
-	return p.projectAddress("/vat-file/"+format) + "&" + url.Values{"from": {shown.from.Format(time.DateOnly)}, "to": {shown.to.Format(time.DateOnly)}}.Encode()
+	return p.projectAddress("/vat-file/"+format) + "&" + url.Values{"from": {shown.vat.First.Format(time.DateOnly)}, "to": {shown.vat.Last.Format(time.DateOnly)}}.Encode()
 }
 
 // fileReason is why the statement shown may not be taken as a file, "" while it may: every table seen and DownloadVatStatement held, then a

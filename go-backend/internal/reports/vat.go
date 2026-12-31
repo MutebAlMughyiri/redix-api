@@ -194,9 +194,19 @@ func vatTotal(sheet *statement.Worksheet, row, first, last int) statement.Range 
 	return sheet.Range(row, 1, row, len(vatColumns)).Middle().Size(12)
 }
 
-// VatPeriodOf is the period query names by its from and to, both days included: 400 for a day not written as 2026-01-31, invalidPeriod for a
+// VatOf is c's project's VAT statement (entries.VatStatementOf) for the period query names, as vatPeriodOf reads it: the one way the app's routes
+// and the web's page read it, its workbook and its files. A period refused keeps its days, as they were read, in First and Last.
+func VatOf(c changes.Change, query url.Values) (entries.VatStatement, error) {
+	from, to, err := vatPeriodOf(query)
+	if err != nil {
+		return entries.VatStatement{First: from, Last: to}, err
+	}
+	return entries.VatStatementOf(c, from, to)
+}
+
+// vatPeriodOf is the period query names by its from and to, both days included: 400 for a day not written as 2026-01-31, invalidPeriod for a
 // period ending before it starts (D18) or after LastVatDay (the owner, 31 Dec 2026, redix-api #225 row 689).
-func VatPeriodOf(query url.Values) (time.Time, time.Time, error) {
+func vatPeriodOf(query url.Values) (time.Time, time.Time, error) {
 	from, fromErr := time.Parse(time.DateOnly, query.Get("from"))
 	to, toErr := time.Parse(time.DateOnly, query.Get("to"))
 	switch {
@@ -216,11 +226,7 @@ func LastVatDay(from time.Time) time.Time { return from.AddDate(2, 0, -1) }
 // periods too (#198 R3): the rule both doors call, the app's route and the web's, so both hand out the same file (the owner, 30 Dec 2026,
 // redix-app #113). Its name is vat-<from>-<to>.xlsx, its period's first and last day (AC-32.2).
 func VatWorkbookOf(r *http.Request, c changes.Change) ([]byte, string, error) {
-	from, to, err := VatPeriodOf(r.URL.Query())
-	if err != nil {
-		return nil, "", err
-	}
-	vat, err := entries.VatStatementOf(c, from, to)
+	vat, err := VatOf(c, r.URL.Query())
 	if err != nil {
 		return nil, "", err
 	}
@@ -232,7 +238,7 @@ func VatWorkbookOf(r *http.Request, c changes.Change) ([]byte, string, error) {
 		return nil, "", err
 	}
 	file, err := vatWorkbookOf(vat.Quarters(), rate)
-	return file, vatFileName(from, to, ".xlsx"), err
+	return file, vatFileName(vat.First, vat.Last, ".xlsx"), err
 }
 
 // vatFileName is the name the VAT statement's files take for the period from to: vat-2026-01-01-2026-03-31 and extension.

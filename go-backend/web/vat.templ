@@ -35,9 +35,9 @@ templ vatPage(p page, shown vatShown, offered []int) {
 	<form id="vat.period" class="filters" hx-get="/tab/vat" hx-target="[id='web.content']" hx-trigger="change">
 		<input id="vat.yearShown" type="hidden" name="year" value={ strconv.Itoa(shown.year) }/>
 		<label id="vat.from.label" for="vat.from">{ p.words.Of("vat.from") }</label>
-		<input id="vat.from" type="date" name="from" required value={ shown.from.Format(time.DateOnly) }/>
+		<input id="vat.from" type="date" name="from" required value={ shown.vat.First.Format(time.DateOnly) }/>
 		<label id="vat.to.label" for="vat.to">{ p.words.Of("vat.to") }</label>
-		<input id="vat.to" type="date" name="to" required min={ shown.from.Format(time.DateOnly) } max={ reports.LastVatDay(shown.from).Format(time.DateOnly) } value={ shown.to.Format(time.DateOnly) }/>
+		<input id="vat.to" type="date" name="to" required min={ shown.vat.First.Format(time.DateOnly) } max={ reports.LastVatDay(shown.vat.First).Format(time.DateOnly) } value={ shown.vat.Last.Format(time.DateOnly) }/>
 	</form>
 	if shown.refusal != "" {
 		<p id="vat.refusal" class="refusal">{ shown.refusal }</p>
