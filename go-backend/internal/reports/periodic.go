@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"slices"
 	"strconv"
 
@@ -20,9 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
@@ -153,20 +149,6 @@ func worked(report Snapshot) Snapshot {
 // before reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9).
 func (s Snapshot) HoldsPartners() bool { return len(s.PartnersCategories) > 0 }
 
-// issue issues the next report now, numbered after the latest so numbering has no gaps (AC-29.3), and answers it as the list shows it. Its
-// optional number, ?number=, is the one the person saw on Issue, so a repeat issues it once (findings row 685); none issues the next.
-func (s Routes) issue(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	seen, _ := strconv.ParseInt(r.URL.Query().Get("number"), 10, 64)
-	var issued Report
-	if !s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		issued, err = IssueNext(c, seen)
-		return err
-	}) {
-		return
-	}
-	web.JSON(w, r, http.StatusOK, issued)
-}
-
 // IssueNext issues the change's project's next report now, numbered after the latest so numbering has no gaps (AC-29.3), as issue does: the rule
 // both doors call, the app's route and the web's Reports (redix-api #171). The number the person saw on Issue already issued, it issues
 // nothing and answers the latest, so a press repeated after a lost answer, or two people pressing at once, issue one report (findings row 685);
@@ -211,12 +193,6 @@ func fixedTotalOf(previous store.LatestPeriodicReportRow) fixed.Number {
 	return previous.ExpensesTotal
 }
 
-// periodicReports is the reports issued, newest first.
-func (s Routes) periodicReports(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	issued, err := Issued(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	paging.Answer(w, r, caller.Paging, issued, err)
-}
-
 // Issued is the reports issued in projectID, newest first, as periodicReports answers them: the rule both doors call, the app's route and the
 // web's Reports (redix-api #171). The error is the database's.
 func Issued(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Report, error) {
@@ -236,12 +212,6 @@ type Next struct {
 	Reconciliation accounts.Reconciliation `json:"reconciliation"`
 }
 
-// nextPeriodicReport is the number the next report takes, and what waits for approval, which it shows as two lines (UC-053 step 2).
-func (s Routes) nextPeriodicReport(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	next, err := NextOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, next, err)
-}
-
 // NextOf is the number projectID's next report takes, what waits for approval and the latest check of the accounts, as nextPeriodicReport
 // answers it: the rule both doors call, the app's route and the web's Reports (redix-api #171). The error is the database's.
 func NextOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Next, error) {
@@ -252,20 +222,6 @@ func NextOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Next
 	waiting, err := WaitingOf(ctx, read, projectID, access.Everything)
 	reconciliation, reconciliationErr := accounts.LatestOf(ctx, read, projectID)
 	return Next{latest.Number + 1, waiting, reconciliation}, errors.Join(err, reconciliationErr)
-}
-
-// periodicReport is a report as it was issued; 404 for a number not issued.
-func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	report, found, err := PeriodicReportOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), web.Int(r, "number"))
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	if !found {
-		problem.Status(w, r, http.StatusNotFound)
-		return
-	}
-	web.Reply(w, r, report, err)
 }
 
 // PeriodicReportOf is projectID's report that number names, as it was issued and worked, for whoever sees every table of the project (BR-26, BR-31): the rule every

@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -123,9 +122,4 @@ func zipped(archive *zip.Writer, file vatFile) error {
 		_, err = io.Copy(written, kept)
 	}
 	return err
-}
-
-// vatFiles downloads the VAT statement's files as one ZIP.
-func (s Routes) vatFiles(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	SendVatFiles(w, r, changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, s.folder)
 }

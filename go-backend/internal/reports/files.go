@@ -8,13 +8,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
@@ -121,39 +118,6 @@ func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.
 	return book.Bytes()
 }
 
-// itemFile is an item's report as a PDF, or as a workbook.
-func (s Routes) itemFile(isPdf bool) access.Handler {
-	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-		report, err := entries.ItemReportIn(c, web.ID(r, "itemId"))
-		if changes.Answered(w, r, err) {
-			return
-		}
-		s.sendReport(w, r, c, report, "item", isPdf)
-	}
-}
-
-// contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of
-// another project.
-func (s Routes) contractFile(isPdf bool) access.Handler {
-	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-		report, err := entries.ContractReportOf(c, web.ID(r, "contractId"))
-		if changes.Answered(w, r, err) {
-			return
-		}
-		s.sendReport(w, r, c, report, "contract", isPdf)
-	}
-}
-
-// sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
-// 2026).
-func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool) {
-	file, err := ReportFileOf(r, c, s.typst, s.links, report, isPdf)
-	contentType, extension := FileType(isPdf)
-	s.sendFile(w, r, file, contentType, name+extension, err)
-}
-
 // FileType is a report file's media type and its name's extension, a PDF's or a workbook's: the one place both are decided, for every report
 // file either door hands (findings row 388).
 func FileType(isPdf bool) (contentType, extension string) {
@@ -180,13 +144,4 @@ func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, link
 		return nil, err
 	}
 	return workbookOf(project.Name, report, fileLinks, words)
-}
-
-// sendFile sends file as an attachment named name through web.SendFile, the one way the API hands a file it makes (redix-api #76 row 274).
-func (s Routes) sendFile(w http.ResponseWriter, r *http.Request, file []byte, contentType, name string, err error) {
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	web.SendFile(w, contentType, name, file)
 }

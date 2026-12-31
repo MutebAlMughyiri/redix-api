@@ -10,13 +10,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -238,15 +236,6 @@ func vatFileName(from, to time.Time, extension string) string {
 	return fmt.Sprintf("vat-%s-%s%s", from.Format(time.DateOnly), to.Format(time.DateOnly), extension)
 }
 
-// vatWorkbook downloads the VAT statement's workbook (D18, D19).
-func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
-	file, name, err := VatWorkbookOf(r, c)
-	if !changes.Answered(w, r, err) {
-		web.SendFile(w, statement.WorkbookType, name, file)
-	}
-}
-
 // vatExpense is an expense of the VAT statement as the VAT refund page lists it, with how many files it has.
 type vatExpense struct {
 	Number      int64        `json:"number"`
@@ -266,25 +255,4 @@ type vatStatementView struct {
 	Total             fixed.Number `json:"total"`
 	WithoutFiles      int          `json:"withoutFiles"`
 	EntryMissingAFile int64        `json:"entryMissingAFile"`
-}
-
-// vatStatement reads the VAT statement of the period the query names.
-func (s Routes) vatStatement(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	from, to, err := VatPeriodOf(r.URL.Query())
-	var vat entries.VatStatement
-	if err == nil {
-		vat, err = entries.VatStatementOf(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, from, to)
-	}
-	view := vatStatementView{Expenses: []vatExpense{}, Count: len(vat.Expenses), Total: vat.Total(), WithoutFiles: vat.WithoutFiles()}
-	if err == nil {
-		view.EntryMissingAFile, err = EntryMissingAFile(vat, s.folder)
-	}
-	if changes.Answered(w, r, err) {
-		return
-	}
-	for _, expense := range vat.Expenses {
-		view.Expenses = append(view.Expenses, vatExpense{Number: expense.Number, Date: expense.Date, Party: expense.Party, VatNumber: expense.VatNumber,
-			Description: expense.Description, Total: expense.Total, Files: len(expense.Files)})
-	}
-	web.JSON(w, r, http.StatusOK, view)
 }
