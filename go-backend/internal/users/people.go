@@ -211,7 +211,7 @@ func (t Ticks) checked(c changes.Change) (Ticks, error) {
 	if slices.ContainsFunc(t.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
 		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	grants := slices.ContainsFunc(t.Permissions, func(permission access.Permission) bool { return !slices.Contains(access.EveryMember, permission) })
+	grants := slices.ContainsFunc(t.Permissions, access.Permission.NeedsGranting)
 	if grants && !c.Access.Holds(c.ProjectID, access.GrantPermissions) || len(t.UnseenTableIDs) > 0 && !c.Access.Holds(c.ProjectID, access.TickTables) ||
 		t.RoleName != "" && !c.Access.Holds(c.ProjectID, access.NameRoles) {
 		return Ticks{}, changes.Refusal{Status: http.StatusForbidden}

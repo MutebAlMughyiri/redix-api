@@ -51,7 +51,7 @@ func formTick(permission access.Permission) templ.Attributes {
 // gray with its reason while p's caller may not grant permissions, as users.Ticks checks it (redix-api #208 R5).
 func (p page) holdingTick(permission access.Permission) templ.Attributes {
 	tick := formTick(permission)
-	if permission != access.ReadProject && !slices.Contains(access.EveryMember, permission) {
+	if permission != access.ReadProject && permission.NeedsGranting() {
 		maps.Copy(tick, gray(p.lacking(access.GrantPermissions)))
 	}
 	return tick

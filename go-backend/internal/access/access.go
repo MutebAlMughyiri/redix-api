@@ -185,6 +185,9 @@ func (p Permission) Number() int { return slices.Index(All, p) }
 // VAT rate, one per server (redix-api #198 R7), and opening the server's monitoring (redix-api #151 D12).
 var ServerWide = []Permission{ApproveProjects, ChangeVatRate, SeeMonitoring}
 
+// NeedsGranting says whether ticking p for a person asks GrantPermissions: any but the seven every member holds (redix-api #208 R5).
+func (p Permission) NeedsGranting() bool { return !slices.Contains(EveryMember, p) }
+
 // InAProject says whether p is ticked in a project: every permission but the server-wide ones.
 func (p Permission) InAProject() bool { return !slices.Contains(ServerWide, p) }
 
