@@ -34,27 +34,27 @@ templ settingsMenu(p page) {
 					}
 				</nav>
 			</div>
-			<button id="sharedSettings.changeDetails" class="choice sub-choice" type="button" hx-get="/details/my-details" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+			<button id="sharedSettings.changeDetails" class="choice sub-choice" type="button" hx-get="/details/my-details" hx-target="[id='web.details']">
 				{ p.words.Of("settings.myDetails") }
 				@myDetailsLine(p, false)
 			</button>
-			<button id="sharedSettings.changeEmail" class="choice sub-choice" type="button" hx-get="/details/my-email" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+			<button id="sharedSettings.changeEmail" class="choice sub-choice" type="button" hx-get="/details/my-email" hx-target="[id='web.details']">
 				{ p.words.Of("settings.myEmail") }
 				@myEmailLine(p, false)
 			</button>
-			<button id="sharedSettings.numberOfRows" class="choice sub-choice" type="button" hx-get="/details/number-of-rows" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+			<button id="sharedSettings.numberOfRows" class="choice sub-choice" type="button" hx-get="/details/number-of-rows" hx-target="[id='web.details']">
 				{ p.words.Of("sharedSettings.numberOfRows") }
 				@numberOfRowsLine(p, false)
 			</button>
-			<button id="sharedSettings.vatRate" class="choice sub-choice" type="button" hx-get="/details/vat-rate" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+			<button id="sharedSettings.vatRate" class="choice sub-choice" type="button" hx-get="/details/vat-rate" hx-target="[id='web.details']">
 				{ p.words.Of("sharedSettings.vatRate") }
 				@vatRateLine(p, false)
 			</button>
-			<button id="sharedSettings.emails" class="choice sub-choice" type="button" hx-get="/details/emails" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+			<button id="sharedSettings.emails" class="choice sub-choice" type="button" hx-get="/details/emails" hx-target="[id='web.details']">
 				{ p.words.Of("emails.title") }
 				@emailsLine(p, p.emails, false)
 			</button>
-			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("registered.title") }</button>
+			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']">{ p.words.Of("registered.title") }</button>
 			if reason := p.lacking(access.SeeMonitoring); reason == "" {
 				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.words.Of("sharedSettings.monitoring") }</a>
 			} else {

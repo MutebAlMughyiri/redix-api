@@ -98,7 +98,7 @@ templ topBar(p page) {
 		</div>
 		if p.in {
 			@projectButton(p, false)
-			<div id="web.projects" class="menu-pop projects-menu" popover>
+			<div id="web.projects" class="menu-pop projects-menu" popover hx-on:click="if (event.target.closest('[hx-get]')) this.hidePopover()">
 				@projectMenu(p, "")
 			</div>
 			<div class="end">
@@ -264,10 +264,10 @@ templ statusBar(p page) {
 				<span id="web.account.name">{ p.words.Of("web.myAccount") }</span>
 				<span id="web.account.arrow" class="arrow" aria-hidden="true">{ arrow }</span>
 			</button>
-			<div id="web.accountMenu" class="menu-pop account-menu" popover>
+			<div id="web.accountMenu" class="menu-pop account-menu" popover hx-on:click="if (event.target.closest('[hx-get]')) this.hidePopover()">
 				@accountWho(p, false)
 				@settingsMenu(p)
-				<button id="web.myHistory" class="choice" type="button" hx-get="/tab/myHistory" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("history.myTitle") }</button>
+				<button id="web.myHistory" class="choice" type="button" hx-get="/tab/myHistory" hx-target="[id='web.content']">{ p.words.Of("history.myTitle") }</button>
 				<hr class="menu-line"/>
 				<button id="myAccount.signOut" class="choice sign-out" type="button" hx-post="/sign-out" hx-target="[id='web.shell']" hx-swap="outerHTML">{ p.words.Of("myAccount.signOut") }</button>
 			</div>

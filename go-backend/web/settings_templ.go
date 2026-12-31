@@ -177,7 +177,7 @@ func settingsMenu(p page) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</nav></div><button id=\"sharedSettings.changeDetails\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/my-details\" hx-target=\"[id='web.details']\" hx-on:click=\"document.getElementById('web.accountMenu').hidePopover()\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</nav></div><button id=\"sharedSettings.changeDetails\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/my-details\" hx-target=\"[id='web.details']\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -194,7 +194,7 @@ func settingsMenu(p page) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</button> <button id=\"sharedSettings.changeEmail\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/my-email\" hx-target=\"[id='web.details']\" hx-on:click=\"document.getElementById('web.accountMenu').hidePopover()\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</button> <button id=\"sharedSettings.changeEmail\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/my-email\" hx-target=\"[id='web.details']\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -211,7 +211,7 @@ func settingsMenu(p page) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</button> <button id=\"sharedSettings.numberOfRows\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/number-of-rows\" hx-target=\"[id='web.details']\" hx-on:click=\"document.getElementById('web.accountMenu').hidePopover()\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</button> <button id=\"sharedSettings.numberOfRows\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/number-of-rows\" hx-target=\"[id='web.details']\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -228,7 +228,7 @@ func settingsMenu(p page) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</button> <button id=\"sharedSettings.vatRate\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/vat-rate\" hx-target=\"[id='web.details']\" hx-on:click=\"document.getElementById('web.accountMenu').hidePopover()\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</button> <button id=\"sharedSettings.vatRate\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/vat-rate\" hx-target=\"[id='web.details']\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -245,7 +245,7 @@ func settingsMenu(p page) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</button> <button id=\"sharedSettings.emails\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/emails\" hx-target=\"[id='web.details']\" hx-on:click=\"document.getElementById('web.accountMenu').hidePopover()\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</button> <button id=\"sharedSettings.emails\" class=\"choice sub-choice\" type=\"button\" hx-get=\"/details/emails\" hx-target=\"[id='web.details']\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -278,7 +278,7 @@ func settingsMenu(p page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, " hx-get=\"/tab/registered\" hx-target=\"[id='web.content']\" hx-on:click=\"document.getElementById('web.accountMenu').hidePopover()\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, " hx-get=\"/tab/registered\" hx-target=\"[id='web.content']\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -299,7 +299,7 @@ func settingsMenu(p page) templ.Component {
 		var templ_7745c5c3_Var16 string
 		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("registered.title"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/settings.templ`, Line: 57, Col: 277}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/settings.templ`, Line: 57, Col: 206}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 		if templ_7745c5c3_Err != nil {
