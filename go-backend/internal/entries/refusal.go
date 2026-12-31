@@ -119,10 +119,7 @@ func refusalOfAccount(c changes.Change, typed Request, t table) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	chargesAny, offering := c.Access.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.ForRevenue
-	if t.isExpense() {
-		offering = accounts.ForExpense
-	}
+	chargesAny, offering := c.Access.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.OfferingOn(structure.Side(t.item.Side))
 	if !slices.ContainsFunc(listed, func(account store.AccountsOfRow) bool {
 		return account.ID == typed.AccountID && accounts.Offered(account.IsActive, account.CustodianID, c.Actor, chargesAny, offering)
 	}) {

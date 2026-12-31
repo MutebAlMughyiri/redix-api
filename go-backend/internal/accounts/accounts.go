@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
 
@@ -46,6 +47,15 @@ const (
 	// ForRevenue is those revenue may come into.
 	ForRevenue
 )
+
+// OfferingOn is the accounts an entry of an item on side may name: an expense's those it may be paid from, any other's those money may come into
+// (redix-api #226 G6). The one owner of which list Add entry offers and which an entry recorded is checked against.
+func OfferingOn(side structure.Side) Offering {
+	if side == structure.Expenses {
+		return ForExpense
+	}
+	return ForRevenue
+}
 
 // Offered says whether an entry actor records may name the account, active or not and held by custodian (BRS open question 4): an active one
 // they hold, any active one while they may charge any account, and any active one for revenue, which any account may receive. The one owner of

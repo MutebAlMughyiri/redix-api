@@ -200,11 +200,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if form.columns, err = recorder.AskedColumns(form.item.ID, form.table.ID); err != nil {
 		return form, err
 	}
-	offering := accounts.ForRevenue
-	if form.item.Side == structure.Expenses {
-		offering = accounts.ForExpense
-	}
-	held, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, offering)
+	held, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, accounts.OfferingOn(form.item.Side))
 	if err != nil {
 		return form, err
 	}
