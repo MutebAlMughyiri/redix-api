@@ -14,7 +14,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/phone.templ` | The page a phone's browser gets in the sign-in's place: the app's stores, why, and the web anyway (redix-api #176) |
 | `web/project_files.go`, `web/project_files.templ` | Export tables handed over, Import a file with what it adds and its refused rows, Archive handed over, Retrieve's preview and the retrieve |
 | `web/files.go`, `web/files.templ` | A kept file handed over (GET /attachment/{id}), shown in the page when it is a picture or a PDF, and as a panel shows it: its name handing it over, and the file itself when a page can show it - a picture as it is, a PDF in the browser's own viewer in a small frame (findings row 305); every panel that shows a file asks it |
-| `web/documents.go`, `web/documents.templ` | Documents: the list by group with its search, a document's panel with its picture, Download and Remove, Add document with its file; a file the project keeps, handed over |
+| `web/documents.go`, `web/documents.templ` | Documents: the list by group with its search, a document's panel with its picture, Download and Remove, Add document with its file |
 | `web/my_email.go`, `web/my_email.templ` | My email: the new email and Send code, then the code and Save, in the details panel |
 | `web/vat_rate.go`, `web/vat_rate.templ` | Settings' VAT rate: the rate, its field and Save, and its changes, in the details panel (redix-api #198) |
 | `web/vat.go`, `web/vat.templ` | The VAT refund page: the years, the quarters that fill the days, the days, the period's approved expenses with how many they are, their total and how many have no file, and the workbook and the ZIP (redix-app #113) |
