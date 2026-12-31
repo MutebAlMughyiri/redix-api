@@ -5,7 +5,6 @@ package web
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -327,18 +326,12 @@ func (s site) typedContract(r *http.Request, p page, contract contracts.View, as
 // carriedDocuments are the documents a refused contract form carries, kept already and still to be added, as the app's dialog holds those it
 // added; the error is the database's.
 func (s site) carriedDocuments(r *http.Request, p page) ([]store.Attachment, error) {
-	var carried []store.Attachment
+	var ids []uuid.UUID
 	for _, id := range r.PostForm["document"] {
 		attachmentID, _ := uuid.Parse(id)
-		document, err := changes.Found(attachments.Seen(r.Context(), s.Database.Queries(), p.caller.Access, p.project.ID, attachmentID))
-		switch {
-		case err == nil:
-			carried = append(carried, document)
-		case !errors.Is(err, changes.NotFound):
-			return nil, err
-		}
+		ids = append(ids, attachmentID)
 	}
-	return carried, nil
+	return attachments.SeenAmong(r.Context(), s.Database.Queries(), p.caller.Access, p.project.ID, ids)
 }
 
 // keepContractDocuments keeps each file the form sent as a document, for whoever attaches contract documents, through the rule the app's POST

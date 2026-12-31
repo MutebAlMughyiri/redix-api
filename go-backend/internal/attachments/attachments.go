@@ -18,7 +18,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -63,19 +62,50 @@ func FileOf(ctx context.Context, read *store.Queries, folder string, held access
 	return fileOf(folder, attachment, err)
 }
 
-// Seen is the attachment attachmentID of projectID when held may read it, the one rule both doors read a file or its name by: not found, with no
-// attachment, for one of another project (BR-33), and for the file of an entry or a contract of a table held does not see (BR-31, #106 R9,
-// findings rows 496, 747).
+// Seen is the attachment attachmentID of projectID when held may read it, as SeenAmong decides it: changes.NotFound, with no attachment, for
+// one it leaves out (BR-31, BR-33, #106 R9, findings rows 496, 747).
 func Seen(ctx context.Context, read *store.Queries, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, error) {
-	attachment, err := read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: projectID})
+	seen, err := SeenAmong(ctx, read, held, projectID, []uuid.UUID{attachmentID})
 	if err != nil {
-		return attachment, err
+		return store.Attachment{}, err
 	}
-	tables, err := read.TablesOfAttachment(ctx, attachmentID)
-	if err == nil && slices.ContainsFunc(tables, func(table uuid.UUID) bool { return !held.Sees(projectID, table) }) {
+	if len(seen) == 0 {
 		return store.Attachment{}, changes.NotFound
 	}
-	return attachment, err
+	return seen[0], nil
+}
+
+// SeenAmong are the attachments of projectID among ids that held may read, in ids' order, the one rule both doors read a file or its name by:
+// one of another project or of none is left out (BR-33), and so is the file of an entry or a contract of a table held does not see (BR-31,
+// findings row 496). Two reads whatever the number of ids, none for no id (findings row 761); the error is the database's.
+func SeenAmong(ctx context.Context, read *store.Queries, held access.Access, projectID uuid.UUID, ids []uuid.UUID) ([]store.Attachment, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	found, err := read.AttachmentsAmong(ctx, store.AttachmentsAmongParams{ProjectID: projectID, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	tables, err := read.TablesOfAttachments(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[uuid.UUID]store.Attachment{}
+	for _, attachment := range found {
+		byID[attachment.ID] = attachment
+	}
+	for _, table := range tables {
+		if !held.Sees(projectID, table.TableID) {
+			delete(byID, table.AttachmentID)
+		}
+	}
+	var seen []store.Attachment
+	for _, id := range ids {
+		if attachment, kept := byID[id]; kept {
+			seen = append(seen, attachment)
+		}
+	}
+	return seen, nil
 }
 
 // fileOf is attachment's file under folder, read once the lookup found it: changes.NotFound for none, or for a file not kept.

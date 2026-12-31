@@ -13,8 +13,14 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- The attachment a signed link opens, whatever its project: the link names it, and its signature says it was made for it.
 SELECT * FROM attachments WHERE id = ?;
 
--- name: TablesOfAttachment :many
--- The tables an attachment is a file of, its entry's or its contract's, whose sight decides who reads it (BR-31, findings row 496).
-SELECT entry_tables.table_id FROM entry_attachments JOIN entry_tables ON entry_tables.entry_id = entry_attachments.entry_id
-WHERE entry_attachments.attachment_id = sqlc.arg(attachment_id)
-UNION SELECT contract_id FROM contract_attachments WHERE contract_attachments.attachment_id = sqlc.arg(attachment_id);
+-- name: AttachmentsAmong :many
+-- The attachments of a project among ids, in one read whatever their number (findings row 761).
+SELECT * FROM attachments WHERE project_id = sqlc.arg(project_id) AND id IN (sqlc.slice(ids));
+
+-- name: TablesOfAttachments :many
+-- The tables each attachment among ids is a file of, its entry's or its contract's, whose sight decides who reads it (BR-31, findings rows 496,
+-- 761).
+WITH asked AS (SELECT attachments.id FROM attachments WHERE attachments.id IN (sqlc.slice(ids)))
+SELECT entry_attachments.attachment_id, entry_tables.table_id FROM asked JOIN entry_attachments ON entry_attachments.attachment_id = asked.id
+JOIN entry_tables ON entry_tables.entry_id = entry_attachments.entry_id
+UNION SELECT contract_attachments.attachment_id, contract_attachments.contract_id FROM asked JOIN contract_attachments ON contract_attachments.attachment_id = asked.id;

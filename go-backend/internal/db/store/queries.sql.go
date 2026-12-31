@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -1211,6 +1212,60 @@ func (q *Queries) AttachmentWithID(ctx context.Context, id uuid.UUID) (Attachmen
 		&i.UploadedAt,
 	)
 	return i, err
+}
+
+const attachmentsAmong = `-- name: AttachmentsAmong :many
+SELECT id, project_id, storage_path, file_name, content_type, size_bytes, sha256, uploaded_by_user_id, uploaded_at FROM attachments WHERE project_id = ?1 AND id IN (/*SLICE:ids*/?)
+`
+
+type AttachmentsAmongParams struct {
+	ProjectID uuid.UUID
+	Ids       []uuid.UUID
+}
+
+// The attachments of a project among ids, in one read whatever their number (findings row 761).
+func (q *Queries) AttachmentsAmong(ctx context.Context, arg AttachmentsAmongParams) ([]Attachment, error) {
+	query := attachmentsAmong
+	var queryParams []any
+	queryParams = append(queryParams, arg.ProjectID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.query(ctx, nil, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Attachment
+	for rows.Next() {
+		var i Attachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.StoragePath,
+			&i.FileName,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Sha256,
+			&i.UploadedByUserID,
+			&i.UploadedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const attachmentsInProject = `-- name: AttachmentsInProject :many
@@ -6077,26 +6132,43 @@ func (q *Queries) TablesOf(ctx context.Context, projectID uuid.UUID) ([]TablesOf
 	return items, nil
 }
 
-const tablesOfAttachment = `-- name: TablesOfAttachment :many
-SELECT entry_tables.table_id FROM entry_attachments JOIN entry_tables ON entry_tables.entry_id = entry_attachments.entry_id
-WHERE entry_attachments.attachment_id = ?1
-UNION SELECT contract_id FROM contract_attachments WHERE contract_attachments.attachment_id = ?1
+const tablesOfAttachments = `-- name: TablesOfAttachments :many
+WITH asked AS (SELECT attachments.id FROM attachments WHERE attachments.id IN (/*SLICE:ids*/?))
+SELECT entry_attachments.attachment_id, entry_tables.table_id FROM asked JOIN entry_attachments ON entry_attachments.attachment_id = asked.id
+JOIN entry_tables ON entry_tables.entry_id = entry_attachments.entry_id
+UNION SELECT contract_attachments.attachment_id, contract_attachments.contract_id FROM asked JOIN contract_attachments ON contract_attachments.attachment_id = asked.id
 `
 
-// The tables an attachment is a file of, its entry's or its contract's, whose sight decides who reads it (BR-31, findings row 496).
-func (q *Queries) TablesOfAttachment(ctx context.Context, attachmentID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.query(ctx, q.tablesOfAttachmentStmt, tablesOfAttachment, attachmentID)
+type TablesOfAttachmentsRow struct {
+	AttachmentID uuid.UUID
+	TableID      uuid.UUID
+}
+
+// The tables each attachment among ids is a file of, its entry's or its contract's, whose sight decides who reads it (BR-31, findings rows 496,
+// 761).
+func (q *Queries) TablesOfAttachments(ctx context.Context, ids []uuid.UUID) ([]TablesOfAttachmentsRow, error) {
+	query := tablesOfAttachments
+	var queryParams []any
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.query(ctx, nil, query, queryParams...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []TablesOfAttachmentsRow
 	for rows.Next() {
-		var table_id uuid.UUID
-		if err := rows.Scan(&table_id); err != nil {
+		var i TablesOfAttachmentsRow
+		if err := rows.Scan(&i.AttachmentID, &i.TableID); err != nil {
 			return nil, err
 		}
-		items = append(items, table_id)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

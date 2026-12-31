@@ -162,6 +162,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.attachmentWithIDStmt, err = db.PrepareContext(ctx, attachmentWithID); err != nil {
 		return nil, fmt.Errorf("error preparing query AttachmentWithID: %w", err)
 	}
+	if q.attachmentsAmongStmt, err = db.PrepareContext(ctx, attachmentsAmong); err != nil {
+		return nil, fmt.Errorf("error preparing query AttachmentsAmong: %w", err)
+	}
 	if q.attachmentsInProjectStmt, err = db.PrepareContext(ctx, attachmentsInProject); err != nil {
 		return nil, fmt.Errorf("error preparing query AttachmentsInProject: %w", err)
 	}
@@ -741,8 +744,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.tablesOfStmt, err = db.PrepareContext(ctx, tablesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query TablesOf: %w", err)
 	}
-	if q.tablesOfAttachmentStmt, err = db.PrepareContext(ctx, tablesOfAttachment); err != nil {
-		return nil, fmt.Errorf("error preparing query TablesOfAttachment: %w", err)
+	if q.tablesOfAttachmentsStmt, err = db.PrepareContext(ctx, tablesOfAttachments); err != nil {
+		return nil, fmt.Errorf("error preparing query TablesOfAttachments: %w", err)
 	}
 	if q.takeGoogleCodeStmt, err = db.PrepareContext(ctx, takeGoogleCode); err != nil {
 		return nil, fmt.Errorf("error preparing query TakeGoogleCode: %w", err)
@@ -1058,6 +1061,11 @@ func (q *Queries) Close() error {
 	if q.attachmentWithIDStmt != nil {
 		if cerr := q.attachmentWithIDStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing attachmentWithIDStmt: %w", cerr)
+		}
+	}
+	if q.attachmentsAmongStmt != nil {
+		if cerr := q.attachmentsAmongStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing attachmentsAmongStmt: %w", cerr)
 		}
 	}
 	if q.attachmentsInProjectStmt != nil {
@@ -2025,9 +2033,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing tablesOfStmt: %w", cerr)
 		}
 	}
-	if q.tablesOfAttachmentStmt != nil {
-		if cerr := q.tablesOfAttachmentStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing tablesOfAttachmentStmt: %w", cerr)
+	if q.tablesOfAttachmentsStmt != nil {
+		if cerr := q.tablesOfAttachmentsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing tablesOfAttachmentsStmt: %w", cerr)
 		}
 	}
 	if q.takeGoogleCodeStmt != nil {
@@ -2250,6 +2258,7 @@ type Queries struct {
 	attachmentOfStmt                    *sql.Stmt
 	attachmentSentStmt                  *sql.Stmt
 	attachmentWithIDStmt                *sql.Stmt
+	attachmentsAmongStmt                *sql.Stmt
 	attachmentsInProjectStmt            *sql.Stmt
 	balancesOfStmt                      *sql.Stmt
 	builtInItemsStmt                    *sql.Stmt
@@ -2443,7 +2452,7 @@ type Queries struct {
 	tableOfEntryStmt                    *sql.Stmt
 	tablesInProjectStmt                 *sql.Stmt
 	tablesOfStmt                        *sql.Stmt
-	tablesOfAttachmentStmt              *sql.Stmt
+	tablesOfAttachmentsStmt             *sql.Stmt
 	takeGoogleCodeStmt                  *sql.Stmt
 	telegramAfterStmt                   *sql.Stmt
 	tickTableStmt                       *sql.Stmt
@@ -2523,6 +2532,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		attachmentOfStmt:                    q.attachmentOfStmt,
 		attachmentSentStmt:                  q.attachmentSentStmt,
 		attachmentWithIDStmt:                q.attachmentWithIDStmt,
+		attachmentsAmongStmt:                q.attachmentsAmongStmt,
 		attachmentsInProjectStmt:            q.attachmentsInProjectStmt,
 		balancesOfStmt:                      q.balancesOfStmt,
 		builtInItemsStmt:                    q.builtInItemsStmt,
@@ -2716,7 +2726,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tableOfEntryStmt:                    q.tableOfEntryStmt,
 		tablesInProjectStmt:                 q.tablesInProjectStmt,
 		tablesOfStmt:                        q.tablesOfStmt,
-		tablesOfAttachmentStmt:              q.tablesOfAttachmentStmt,
+		tablesOfAttachmentsStmt:             q.tablesOfAttachmentsStmt,
 		takeGoogleCodeStmt:                  q.takeGoogleCodeStmt,
 		telegramAfterStmt:                   q.telegramAfterStmt,
 		tickTableStmt:                       q.tickTableStmt,
