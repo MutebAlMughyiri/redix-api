@@ -49,41 +49,13 @@ type words struct {
 //
 //apidoc:gathers
 func (i *importing) record(places []place) ([]kept, error) {
-	says := words{isOutside: map[string]bool{i.says[translations.ContractorPaymentsInside]: false, i.says[translations.ContractorPaymentsOutside]: true},
-		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says[translations.ToggleOn]}
-	type found struct {
-		inFile  int
-		refusal Refusal
-	}
 	recorder, err := entries.RecorderOf(i.c)
 	if err != nil {
 		return nil, err
 	}
-	var rows []asked
-	var refusals []found
-	inFile := 0
-	for _, at := range places {
-		if len(at.table.Rows) == 0 {
-			continue
-		}
-		columns, err := recorder.AskedColumns(at.item.ID, at.tableID)
-		if code, err := codeOf(err); err != nil {
-			return nil, err
-		} else if code != "" {
-			refusals = append(refusals, found{inFile, at.refusal(0, OwnerEntry, code)})
-			inFile++
-			continue
-		}
-		for index, row := range at.table.Rows {
-			request, refused := i.requestOf(row, at, columns, says)
-			if refused.Code != "" {
-				refused.Category, refused.Item, refused.Table, refused.Row = at.category, at.item.Name, at.table.Name, index+1
-				refusals = append(refusals, found{inFile, refused})
-			} else {
-				rows = append(rows, asked{inFile: inFile, number: index + 1, at: at, columns: columns, request: request})
-			}
-			inFile++
-		}
+	rows, refusals, err := i.askedRows(recorder, places)
+	if err != nil {
+		return nil, err
 	}
 	slices.SortStableFunc(rows, func(a, b asked) int { return a.request.Date.Compare(b.request.Date.Time) })
 	var recorded []kept
@@ -92,25 +64,71 @@ func (i *importing) record(places []place) ([]kept, error) {
 		var refused changes.Refusal
 		switch {
 		case errors.As(err, &refused):
-			at := row.at.refusal(row.number, OwnerEntry, refused.Code)
-			if key, named := refused.Detail.(string); named {
-				column := slices.IndexFunc(row.columns, func(column structure.Column) bool { return column.Key == key })
-				if column >= 0 {
-					at.Column = row.columns[column].Name
-				}
-			}
-			refusals = append(refusals, found{row.inFile, at})
+			refusals = append(refusals, fileRefusal{row.inFile, row.refusalOf(refused)})
 		case err != nil:
 			return nil, err
 		default:
 			recorded = append(recorded, kept{entry: entry, tableID: row.at.tableID})
 		}
 	}
-	slices.SortStableFunc(refusals, func(a, b found) int { return a.inFile - b.inFile })
+	slices.SortStableFunc(refusals, func(a, b fileRefusal) int { return a.inFile - b.inFile })
 	for _, one := range refusals {
 		i.refused = append(i.refused, one.refusal)
 	}
 	return recorded, nil
+}
+
+// fileRefusal is a refusal and the place in the file of the row or table it refuses, by which the refusals are listed in the file's order.
+type fileRefusal struct {
+	inFile  int
+	refusal Refusal
+}
+
+// askedRows is what each row of the tables at places asks Add entry to record, counted in the file's order, and the refusals of a table not
+// offered to the caller, listed once, and of each row whose values its columns refuse.
+func (i *importing) askedRows(recorder entries.Recorder, places []place) ([]asked, []fileRefusal, error) {
+	says := words{isOutside: map[string]bool{i.says[translations.ContractorPaymentsInside]: false, i.says[translations.ContractorPaymentsOutside]: true},
+		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says[translations.ToggleOn]}
+	var rows []asked
+	var refusals []fileRefusal
+	inFile := 0
+	for _, at := range places {
+		if len(at.table.Rows) == 0 {
+			continue
+		}
+		columns, err := recorder.AskedColumns(at.item.ID, at.tableID)
+		if code, err := codeOf(err); err != nil {
+			return nil, nil, err
+		} else if code != "" {
+			refusals = append(refusals, fileRefusal{inFile, at.refusal(0, OwnerEntry, code)})
+			inFile++
+			continue
+		}
+		for index, row := range at.table.Rows {
+			request, refused := i.requestOf(row, at, columns, says)
+			if refused.Code != "" {
+				refused.Category, refused.Item, refused.Table, refused.Row = at.category, at.item.Name, at.table.Name, index+1
+				refusals = append(refusals, fileRefusal{inFile, refused})
+			} else {
+				rows = append(rows, asked{inFile: inFile, number: index + 1, at: at, columns: columns, request: request})
+			}
+			inFile++
+		}
+	}
+	return rows, refusals, nil
+}
+
+// refusalOf is Add entry's refusal of the row as the file lists it: its table, its place, its code, and the column whose key the refusal
+// names, by its name.
+func (row asked) refusalOf(refused changes.Refusal) Refusal {
+	at := row.at.refusal(row.number, OwnerEntry, refused.Code)
+	if key, named := refused.Detail.(string); named {
+		column := slices.IndexFunc(row.columns, func(column structure.Column) bool { return column.Key == key })
+		if column >= 0 {
+			at.Column = row.columns[column].Name
+		}
+	}
+	return at
 }
 
 // requestOf is what row asks Add entry to record, sent for approval, in the table at, whose entries are asked columns: each value under its
@@ -128,47 +146,55 @@ func (i *importing) requestOf(row fileRow, at place, columns []structure.Column,
 		if value == "" {
 			continue
 		}
-		known := true
-		refused := Refusal{Owner: OwnerFile, Code: "unknownChoice", Value: value, Column: name}
-		switch column.Holds {
-		case structure.EntryDate:
-			if day, err := time.Parse(time.DateOnly, value); err == nil {
-				request.Date = moment.Date{Time: day}
-			}
-		case structure.EntryAmount:
-			if json.Unmarshal([]byte(strings.ReplaceAll(value, ",", "")), &request.Amount) != nil {
-				request.Amount = 0
-			}
-		case structure.Description:
-			request.Description = value
-		case structure.Supplier:
-			request.SupplierID, known = i.suppliers[value]
-		case structure.Account:
-			refused.Code = "accountNotInProject"
-			request.AccountID, known = i.accounts[value]
-		case structure.PaymentMethod:
-			request.PaymentMethodID, known = i.methods[value]
-		case structure.Agreement:
-			request.IsOutsideContract, known = says.isOutside[value]
-		case structure.Movement:
-			request.Movement, known = says.movements[value]
-		case structure.File:
-			refused.Code, known = "attachmentNotInFile", false
-		case structure.Toggle:
-			if known = value == says.on; known {
-				request.ColumnValues.Set(column.Key, structure.On)
-			}
-		case structure.List:
-			choice := slices.IndexFunc(column.Choices, func(choice structure.Choice) bool { return choice.Name == value })
-			if known = choice >= 0; known {
-				request.ColumnValues.Set(column.Key, column.Choices[choice].ID.String())
-			}
-		default:
-			request.ColumnValues.Set(column.Key, value)
-		}
-		if !known {
-			return request, refused
+		if code := i.readInto(&request, column, value, says); code != "" {
+			return request, Refusal{Owner: OwnerFile, Code: code, Value: value, Column: name}
 		}
 	}
 	return request, Refusal{}
+}
+
+// readInto writes value into what request asks, read as what column holds, answering the code of a value it cannot be: unknownChoice for one
+// that names none of what the column offers, accountNotInProject, attachmentNotInFile; "" once it is written.
+func (i *importing) readInto(request *entries.Request, column structure.Column, value string, says words) string {
+	known, refusal := true, "unknownChoice"
+	switch column.Holds {
+	case structure.EntryDate:
+		if day, err := time.Parse(time.DateOnly, value); err == nil {
+			request.Date = moment.Date{Time: day}
+		}
+	case structure.EntryAmount:
+		if json.Unmarshal([]byte(strings.ReplaceAll(value, ",", "")), &request.Amount) != nil {
+			request.Amount = 0
+		}
+	case structure.Description:
+		request.Description = value
+	case structure.Supplier:
+		request.SupplierID, known = i.suppliers[value]
+	case structure.Account:
+		refusal = "accountNotInProject"
+		request.AccountID, known = i.accounts[value]
+	case structure.PaymentMethod:
+		request.PaymentMethodID, known = i.methods[value]
+	case structure.Agreement:
+		request.IsOutsideContract, known = says.isOutside[value]
+	case structure.Movement:
+		request.Movement, known = says.movements[value]
+	case structure.File:
+		refusal, known = "attachmentNotInFile", false
+	case structure.Toggle:
+		if known = value == says.on; known {
+			request.ColumnValues.Set(column.Key, structure.On)
+		}
+	case structure.List:
+		choice := slices.IndexFunc(column.Choices, func(choice structure.Choice) bool { return choice.Name == value })
+		if known = choice >= 0; known {
+			request.ColumnValues.Set(column.Key, column.Choices[choice].ID.String())
+		}
+	default:
+		request.ColumnValues.Set(column.Key, value)
+	}
+	if known {
+		return ""
+	}
+	return refusal
 }

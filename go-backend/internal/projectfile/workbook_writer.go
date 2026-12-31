@@ -35,18 +35,34 @@ func (says arabic) yes(on bool) string {
 func writeWorkbook(exported file, says arabic) ([]byte, error) {
 	book := statement.NewWorkbook()
 	items := sheetOf(book, says, itemsSheet)
-	columns := sheetOf(book, says, columnsSheet)
+	columnNamed := writeColumns(sheetOf(book, says, columnsSheet), exported.Columns, says)
+	writeRegisters(book, exported, says)
+	report := sheetOf(book, says, reportSheet)
+	report.FormatColumn(2, dayFormat)
+	report.FormatColumn(3, timeFormat)
+	writeItems(book, items, exported.Categories, columnNamed, says)
+	book.Lists.AddTo(book)
+	return book.Bytes()
+}
+
+// writeColumns writes a row into the sheet of columns for each column, or each of its choices, and answers the columns by their names.
+func writeColumns(sheet *statement.Worksheet, fileColumns []fileColumn, says arabic) map[string]fileColumn {
 	columnNamed := map[string]fileColumn{}
-	for _, column := range exported.Columns {
+	for _, column := range fileColumns {
 		columnNamed[column.Name] = column
 		line := []string{column.Name, says[column.Holds.Word()], says.yes(column.ShowInReports)}
 		if len(column.Choices) == 0 {
-			columns.Append(line...)
+			sheet.Append(line...)
 		}
 		for _, choice := range column.Choices {
-			columns.Append(slices.Concat(line, []string{choice.Name, says.yes(choice.IsDisabled)})...)
+			sheet.Append(slices.Concat(line, []string{choice.Name, says.yes(choice.IsDisabled)})...)
 		}
 	}
+	return columnNamed
+}
+
+// writeRegisters writes the sheets of the bank accounts, the payment methods, a row for each account one pays from, and the suppliers.
+func writeRegisters(book *statement.Book, exported file, says arabic) {
 	accountRows := sheetOf(book, says, accountsSheet)
 	for _, account := range exported.Accounts {
 		accountRows.Append(account.Name, says[account.Type.Word()], says.yes(account.IsDisabled), string(account.ActualBalance))
@@ -64,10 +80,11 @@ func writeWorkbook(exported file, says arabic) ([]byte, error) {
 	for _, supplier := range exported.Suppliers {
 		suppliers.Append(supplier.Name, supplier.VatNumber, supplier.Mobile, says.yes(supplier.IsDisabled))
 	}
-	report := sheetOf(book, says, reportSheet)
-	report.FormatColumn(2, dayFormat)
-	report.FormatColumn(3, timeFormat)
-	for _, category := range exported.Categories {
+}
+
+// writeItems writes into items a row for each category, item, table and column the table ticks, adding each table's own sheet.
+func writeItems(book *statement.Book, items *statement.Worksheet, categories []fileCategory, columnNamed map[string]fileColumn, says arabic) {
+	for _, category := range categories {
 		line := []string{category.Name, says.yes(category.IsRevenue), says.yes(category.IsDisabled)}
 		if len(category.Items) == 0 {
 			items.Append(line...)
@@ -86,8 +103,6 @@ func writeWorkbook(exported file, says arabic) ([]byte, error) {
 			}
 		}
 	}
-	book.Lists.AddTo(book)
-	return book.Bytes()
 }
 
 // sheetOf adds the sheet laid out as at, its headers on its first row.
