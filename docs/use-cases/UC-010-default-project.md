@@ -62,7 +62,7 @@ A session answers `email`, `displayName`, `mobile` and `numberOfRows`, which Set
 
 ## On the web: My email, My name and mobile, Number of rows (redix-api #175, #190, #235)
 
-Settings shows the email the person's account holds, and My email asks for a new one in the details panel, as the app's two dialogs do: the new email and Send code, through `auth.Codes.AskToConfirmEmail`, the rule `POST /me/email` runs, the app's asks and the web's counted together; then the code sent to it and Save, through `auth.Codes.ConfirmEmail`, the rule `POST /me/email/confirm` runs. Kept, the panel closes and Settings shows the new email; refused, the form says why in the app's words: an email the rules refuse, one another account holds, or a code that is wrong or expired. My name and mobile keeps both through `users.EditMine`, the rule `PUT /me` runs. Its pages are in `go-backend/web` (`myemail.go`, `myemail.templ`).
+Settings shows the email the person's account holds, and My email asks for a new one in the details panel, as the app's two dialogs do: the new email and Send code, through `auth.Codes.AskToConfirmEmail`, the rule `POST /me/email` runs, the app's asks and the web's counted together; then the code sent to it and Save, through `auth.Codes.ConfirmEmail`, the rule `POST /me/email/confirm` runs. Kept, the panel closes and Settings shows the new email; refused, the form says why in the app's words: an email the rules refuse, one another account holds, or a code that is wrong or expired. My name and mobile keeps both through `users.EditMine`, the rule `PUT /me` runs. Its pages are in `go-backend/web` (`my_email.go`, `my_email.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |

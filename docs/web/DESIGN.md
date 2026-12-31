@@ -12,11 +12,11 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | --- | --- |
 | `web/shell.templ` | The page, the frame, the side menu, the tabs and the View menu, the sign-in's form and its code's |
 | `web/phone.templ` | The page a phone's browser gets in the sign-in's place: the app's stores, why, and the web anyway (redix-api #176) |
-| `web/projectfiles.go`, `web/projectfiles.templ` | Export tables handed over, Import a file with what it adds and its refused rows, Archive handed over, Retrieve's preview and the retrieve |
+| `web/project_files.go`, `web/project_files.templ` | Export tables handed over, Import a file with what it adds and its refused rows, Archive handed over, Retrieve's preview and the retrieve |
 | `web/files.templ` | A kept file as a panel shows it: its name handing it over, and the file itself when a page can show it - a picture as it is, a PDF in the browser's own viewer in a small frame (findings row 305); every panel that shows a file asks it |
 | `web/documents.go`, `web/documents.templ` | Documents: the list by group with its search, a document's panel with its picture, Download and Remove, Add document with its file; a file the project keeps, handed over |
-| `web/myemail.go`, `web/myemail.templ` | My email: the new email and Send code, then the code and Save, in the details panel |
-| `web/vatrate.go`, `web/vatrate.templ` | Settings' VAT rate: the rate, its field and Save, and its changes, in the details panel (redix-api #198) |
+| `web/my_email.go`, `web/my_email.templ` | My email: the new email and Send code, then the code and Save, in the details panel |
+| `web/vat_rate.go`, `web/vat_rate.templ` | Settings' VAT rate: the rate, its field and Save, and its changes, in the details panel (redix-api #198) |
 | `web/vat.go`, `web/vat.templ` | The VAT refund page: the years, the quarters that fill the days, the days, the period's approved expenses with how many they are, their total and how many have no file, and the workbook and the ZIP (redix-app #113) |
 | `web/registered.go`, `web/registered.templ` | Registered projects: each waiting, with Approve and Reject's sheet |
 | `web/settings.go`, `web/settings.templ` | Settings: who is signed in, the projects, the language, the appearance, My name and mobile, My email, My history, the legal pages, Sign out, the version |
@@ -34,7 +34,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/register.go`, `web/register.templ` | Register new project: the form, its lists, sending it |
 | `web/entries.go`, `web/entries.templ` | The Entries tab: its filters, its pages, its rows - the home's newest entries drawn by the same (findings row 390) -, an entry in the details panel and its actions |
 | `web/notifications.go`, `web/notifications.templ` | Notifications: the top bar's count, the list and search, a notification opened in front of what it is about |
-| `web/projectinfo.go`, `web/projectinfo.templ` | More info: the project's facts, units and description, and the forms that change them in the details panel |
+| `web/project_info.go`, `web/project_info.templ` | More info: the project's facts, units and description, and the forms that change them in the details panel |
 | `web/methods.go`, `web/methods.templ` | Payment methods: the list, a method in the details panel, New payment method and Rename with the account ticks, Disable, Enable, Delete asked first |
 | `web/tables.go`, `web/tables.templ` | A table's popup, New table and Edit: its name, a contract's value, the project's columns ticked «في الجدول» and «إلزامي», the fixed ones locked, what an Edit takes asked first, Delete asked first; on an Edit «البند», moving it to another item of its side (redix-api #196 R3, R7, R8, G1, #200 R4) |
 | `web/setup.go`, `web/setup.templ` | What the three setup pages share (redix-api #196 R1 to R6): the gate of their changes, and the one popup every add and edit opens in - its title, its ✕, its name's field, its refusal, Save and Cancel, a deletion asked first; Escape closes it before the details panel |
@@ -47,7 +47,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/contracts.go`, `web/contracts.templ` | Contracts: the filters and search, each contract's value, paid and remaining, a contract in the details panel, New contract, Edit, Disable and Enable |
 | `web/suppliers.go`, `web/suppliers.templ` | Suppliers: the register and its search, a supplier in the details panel, New supplier, Edit, Disable and Enable |
 | `web/history.go`, `web/history.templ` | A history page, the one owner every history is drawn from: its rows, its kind and person choices, its list and the mark that asks its next page; the project history and My history |
-| `web/nextpage.go`, `web/nextpage.templ` | A list drawn a page at a time, the one owner every such list is drawn from (redix-api #235 R5): `pageIn` and `markAfter` cut the page `paging.PageOf` cuts for the API and draw `nextPageMark` under it, which asks `GET /next/{tab}` as it scrolls into view (htmx's `intersect once`) and adds the page under the rows; a `before` the list no longer holds draws the tab again from its first page (D6). No list has a Show more button (the owner, 30 Dec 2026) |
+| `web/next_page.go`, `web/next_page.templ` | A list drawn a page at a time, the one owner every such list is drawn from (redix-api #235 R5): `pageIn` and `markAfter` cut the page `paging.PageOf` cuts for the API and draw `nextPageMark` under it, which asks `GET /next/{tab}` as it scrolls into view (htmx's `intersect once`) and adds the page under the rows; a `before` the list no longer holds draws the tab again from its first page (D6). No list has a Show more button (the owner, 30 Dec 2026) |
 | `web/account_history.go` | Account history: every movement of an account, a page at a time |
 | `web/count.go` | Update the actual balances: each account's counted balance against what it should hold (UC-040) |
 | `web/emails.go`, `web/emails.templ` | Settings' email in the details panel: each kind of notification, ticked when it also reaches the person by email (UC-077) |
@@ -65,9 +65,9 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/user_permissions.go` | A person's Permissions: what they hold and the tables they see, each tick kept as it is ticked (UC-008) |
 | `web/accounts.go`, `web/accounts.templ` | Accounts: the last count's card, the accounts by type, an account in the details panel |
 | `web/approvals.go`, `web/approvals.templ` | Approvals: what waits, its filters and search, Approve selected |
-| `web/addentry.go`, `web/addentry.templ` | Add entry: the form the app's screen asks, drawn again as it changes, recorded through `entries.Record` |
-| `web/entryform.go` | Add entry's form: what it offers and what was typed (`entryForm`), read from the rules the app's routes answer with (`entryFormOf`), and the request it sends |
-| `web/quickadd.go` | Quick add supplier in Add entry: the name or VAT number it starts from, and the supplier it adds and picks (UC-019) |
+| `web/add_entry.go`, `web/add_entry.templ` | Add entry: the form the app's screen asks, drawn again as it changes, recorded through `entries.Record` |
+| `web/entry_form.go` | Add entry's form: what it offers and what was typed (`entryForm`), read from the rules the app's routes answer with (`entryFormOf`), and the request it sends |
+| `web/quick_add.go` | Quick add supplier in Add entry: the name or VAT number it starts from, and the supplier it adds and picks (UC-019) |
 | `web/shell.go` | The page, the tabs, the View menu's choices, the language |
 | `web/view.go` | The shell's choices, kept in a cookie |
 | `web/assets.go` | The embedded files, gzipped once, served under their hash and kept a year |
@@ -97,7 +97,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | Details panel (with the first list) | Like Google Drive's: click or Enter shows it, Esc hides it from anywhere, Up and Down move the selection and the panel follows, Home and End; one panel, no tab of its own: it shows what the tab in front has selected, and when another tab comes to the front it shows that tab's selection (the owner, 23 Nov 2026, findings row 293 - "Open in a tab" is not built) - until the panel is closed, by its ✕, a form's Cancel or Esc, all through one `closeDetails`: then it stays closed until a row is chosen again (findings row 325); its line drags from 240 to 560 px, as the approved prototype's did, through the one `dragLine` the side menu's line also is, and the width is kept in the view cookie as the side menu's is (findings row 304) |
 | A finished project | Every change of an area the API gates with `Changes` runs through `s.change` (`web/project.go`), which refuses it `projectFinished` as the gate refuses the app's (AC-04.1); each page says it in its area's own word, `<area>.projectFinished`, as the app does, and a control that cannot work in it stands gray (findings row 375). Users and the project's own info are `Needs` routes in the API, and change in a finished project there as here |
 | A record's actions | In its head's ⋮ (`recordHead`, `web/panel.templ`: `panelHead` in the details panel; on Items, where a row opens nothing, at its row's end in the `actions-cell`), beside ✕, never a row of buttons under its details (the owner, 24 Nov 2026, findings row 385; 7 Dec 2026): the menu holds every action the record has, each disabled with its reason where it cannot work; choosing one closes the menu, and the ⋮ stands out of sight while the record offers none. A question an action asks - Delete's, Remove's - stays in the panel, under the details |
-| Columns | A list a person reads row by row has «الأعمدة» beside its «بحث» (`columnChooser`, `web/listcolumns.templ`): a menu ticking each column but the first, which names the row; closing it keeps the choice in a cookie and draws the list again. Entries is the first (the owner, 24 Nov 2026), its «وقت الإدخال» the day and time an entry was entered, also in its panel (findings row 416); `listColumns` in `web/listcolumns.go` names each list's columns |
+| Columns | A list a person reads row by row has «الأعمدة» beside its «بحث» (`columnChooser`, `web/list_columns.templ`): a menu ticking each column but the first, which names the row; closing it keeps the choice in a cookie and draws the list again. Entries is the first (the owner, 24 Nov 2026), its «وقت الإدخال» the day and time an entry was entered, also in its panel (findings row 416); `listColumns` in `web/list_columns.go` names each list's columns |
 
 ## How a feature joins it
 
