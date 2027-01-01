@@ -15,7 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -26,7 +26,7 @@ type accountGroup struct {
 }
 
 // accountGroups are the types of account in the order the app groups them, each at its type: banks, then cash custodies.
-var accountGroups = [...]accountGroup{accounts.Bank: {accounts.Bank, translations.AccountsBanks}, accounts.CashCustody: {accounts.CashCustody, translations.AccountsCustodies}}
+var accountGroups = [...]accountGroup{accounts.Bank: {accounts.Bank, wordkey.AccountsBanks}, accounts.CashCustody: {accounts.CashCustody, wordkey.AccountsCustodies}}
 
 // groupOf is the group of account's type.
 func groupOf(account accounts.View) accountGroup { return accountGroups[account.Type] }
@@ -55,11 +55,11 @@ func (a accountsShown) details(p shell.Page, account accounts.View) string {
 	counted := ""
 	for _, balance := range a.latest.Balances {
 		if balance.AccountID == account.ID && balance.WasChecked {
-			counted = p.Words.Of(translations.AccountsCounted, shell.Money(balance.ActualBalance))
+			counted = p.Words.Of(wordkey.AccountsCounted, shell.Money(balance.ActualBalance))
 		}
 	}
 	if !account.IsActive {
-		return shell.PartsLine(p.Words.Of(translations.AccountsDisabled), counted)
+		return shell.PartsLine(p.Words.Of(wordkey.AccountsDisabled), counted)
 	}
 	return shell.PartsLine(p.Words.Of(groupOf(account).Word()), account.CustodianName, counted)
 }
@@ -125,7 +125,7 @@ type panelAction struct {
 var panelActions = []panelAction{
 	{"disable", access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, false) }, ""},
 	{"enable", access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, true) }, ""},
-	{"delete", access.DeleteAccounts, accounts.Delete, translations.AccountsDeleted},
+	{"delete", access.DeleteAccounts, accounts.Delete, wordkey.AccountsDeleted},
 }
 
 // accountAction disables, enables or deletes the account the path names, through the rule the app's route runs, behind its gate - 403 without

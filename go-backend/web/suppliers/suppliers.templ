@@ -11,7 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -19,7 +19,7 @@ import (
 // search, then each supplier - its name, quiet once disabled, and what the register says about it.
 templ suppliersList(p shell.Page, shown suppliersShown) {
 	<div class="view-head">
-		<h2 id="suppliers.title">{ p.Words.Of(translations.SuppliersTitle) }</h2>
+		<h2 id="suppliers.title">{ p.Words.Of(wordkey.SuppliersTitle) }</h2>
 		<span id="suppliers.actions" class="head-actions">
 			@shell.SearchToggle(p, "suppliers.searchToggle", "/tab/suppliers")
 			<button
@@ -29,16 +29,16 @@ templ suppliersList(p shell.Page, shown suppliersShown) {
 				{ shell.Gray(p.Refusal(access.AddSupplier))... }
 				hx-get="/details/supplier/new"
 				hx-target="[id='web.details']"
-			>{ p.Words.Of(translations.SuppliersNew) }</button>
+			>{ p.Words.Of(wordkey.SuppliersNew) }</button>
 		</span>
 	</div>
 	if p.Searching {
 		<form id="suppliers.filters" class="filters" hx-get="/tab/suppliers" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			@shell.SearchField(p, "suppliers", translations.SuppliersTitle, shown.text)
+			@shell.SearchField(p, "suppliers", wordkey.SuppliersTitle, shown.text)
 		</form>
 	}
 	if len(shown.page) == 0 {
-		<p id="suppliers.empty" class="empty">{ p.Words.Of(translations.SuppliersEmpty) }</p>
+		<p id="suppliers.empty" class="empty">{ p.Words.Of(wordkey.SuppliersEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="suppliers.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
@@ -75,20 +75,20 @@ templ supplierRows(p shell.Page, rows []suppliers.View) {
 // (redix-api #208 R1).
 templ supplierPanel(p shell.Page, supplier suppliers.View, refusal string) {
 	@shell.PanelHead(p, "supplier", supplier.Name) {
-		<button id="suppliers.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditSuppliers))... } hx-get={ "/details/supplier/" + supplier.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(translations.SuppliersEdit) }</button>
+		<button id="suppliers.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditSuppliers))... } hx-get={ "/details/supplier/" + supplier.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.SuppliersEdit) }</button>
 		if supplier.IsActive {
-			<button id="suppliers.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableSuppliers))... } hx-post={ "/supplier/" + supplier.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.SuppliersDisable) }</button>
+			<button id="suppliers.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableSuppliers))... } hx-post={ "/supplier/" + supplier.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.SuppliersDisable) }</button>
 		} else {
-			<button id="suppliers.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableSuppliers))... } hx-post={ "/supplier/" + supplier.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(translations.SuppliersEnable) }</button>
+			<button id="suppliers.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableSuppliers))... } hx-post={ "/supplier/" + supplier.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.SuppliersEnable) }</button>
 		}
 	}
 	<dl class="facts">
 		if supplier.VatNumber != "" {
-			<dt id="supplier.vatNumber.label">{ p.Words.Of(translations.SuppliersVatNumber) }</dt>
+			<dt id="supplier.vatNumber.label">{ p.Words.Of(wordkey.SuppliersVatNumber) }</dt>
 			<dd id="supplier.vatNumber">{ supplier.VatNumber }</dd>
 		}
 		if supplier.Mobile != "" {
-			<dt id="supplier.mobile.label">{ p.Words.Of(translations.SuppliersMobile) }</dt>
+			<dt id="supplier.mobile.label">{ p.Words.Of(wordkey.SuppliersMobile) }</dt>
 			<dd id="supplier.mobile"><bdi>{ supplier.Mobile }</bdi></dd>
 		}
 	</dl>
@@ -99,7 +99,7 @@ templ supplierPanel(p shell.Page, supplier suppliers.View, refusal string) {
 // supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number and the mobile;
 // and why it could not be kept.
 templ supplierForm(p shell.Page, editing suppliers.View, typed supplierTyped, refusal string) {
-	@shell.PanelHead(p, "supplier", shell.FormTitle(p, editing.ID == uuid.Nil, translations.SuppliersNew, translations.SuppliersEdit))
+	@shell.PanelHead(p, "supplier", shell.FormTitle(p, editing.ID == uuid.Nil, wordkey.SuppliersNew, wordkey.SuppliersEdit))
 	<form
 		id="supplier.form"
 		class="details-form"
@@ -111,24 +111,24 @@ templ supplierForm(p shell.Page, editing suppliers.View, typed supplierTyped, re
 		hx-target="[id='web.details']"
 	>
 		<div class="field">
-			<label id="suppliers.supplierName.label" for="suppliers.supplierName">{ p.Words.Of(translations.SuppliersName) }</label>
+			<label id="suppliers.supplierName.label" for="suppliers.supplierName">{ p.Words.Of(wordkey.SuppliersName) }</label>
 			<input id="suppliers.supplierName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } autofocus/>
 		</div>
 		<div class="field">
-			<label id="suppliers.vatNumber.label" for="suppliers.vatNumber">{ p.Words.Of(translations.SuppliersVatNumber) }</label>
+			<label id="suppliers.vatNumber.label" for="suppliers.vatNumber">{ p.Words.Of(wordkey.SuppliersVatNumber) }</label>
 			<input id="suppliers.vatNumber" name="vatNumber" inputmode="numeric" maxlength={ strconv.Itoa(suppliers.VatNumberMaxLength) } pattern="[0-9٠-٩]*" value={ typed.vatNumber }/>
 		</div>
 		<div class="field">
-			<label id="suppliers.mobile.label" for="suppliers.mobile">{ p.Words.Of(translations.SuppliersMobile) }</label>
+			<label id="suppliers.mobile.label" for="suppliers.mobile">{ p.Words.Of(wordkey.SuppliersMobile) }</label>
 			<input id="suppliers.mobile" name="mobile" type="tel" { shell.MobileField()... } value={ typed.mobile }/>
 		</div>
 		@shell.RefusalLine(p, "supplier.refusal", refusal)
 		<span id="supplier.formActions" class="details-actions">
 			<button id="supplier.save" class="primary small" type="submit">
 				if editing.ID == uuid.Nil {
-					{ p.Words.Of(translations.SuppliersNew) }
+					{ p.Words.Of(wordkey.SuppliersNew) }
 				} else {
-					{ p.Words.Of(translations.SuppliersSave) }
+					{ p.Words.Of(wordkey.SuppliersSave) }
 				}
 			</button>
 		</span>

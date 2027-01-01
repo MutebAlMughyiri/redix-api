@@ -16,7 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -76,7 +76,7 @@ func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request, p shell.Pa
 		http.NotFound(w, r)
 		return
 	}
-	saying, err := s.askingChange(p, r, func(c changes.Change) error { return users.Withdraw(c) }, translations.PermissionRequestsWithdrawn)
+	saying, err := s.askingChange(p, r, func(c changes.Change) error { return users.Withdraw(c) }, wordkey.PermissionRequestsWithdrawn)
 	if err != nil {
 		shell.Failed(w, r, err)
 		return
@@ -146,7 +146,7 @@ func (s site) sendRequest(w http.ResponseWriter, r *http.Request, p shell.Page) 
 	saying, err := s.askingChange(p, r, func(c changes.Change) error {
 		_, err := users.Ask(c, gives, takes, r.PostFormValue("reason"))
 		return err
-	}, translations.PermissionRequestsSent)
+	}, wordkey.PermissionRequestsSent)
 	if err != nil {
 		shell.Failed(w, r, err)
 		return

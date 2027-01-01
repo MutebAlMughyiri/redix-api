@@ -4,7 +4,7 @@
 package shell
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // PanelHead is a record's head in the details panel, the one every panel draws (the owner, 24 Nov 2026; findings row 385): its title, its ⋮ with
@@ -15,7 +15,7 @@ templ PanelHead(p Page, id, title string) {
 		@ActionsMenu(p, id) {
 			{ children... }
 		}
-		<button id={ id + ".close" } class="x" type="button" aria-label={ p.Words.Of(translations.WebClose) } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
+		<button id={ id + ".close" } class="x" type="button" aria-label={ p.Words.Of(wordkey.WebClose) } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
 	</div>
 }
 
@@ -33,7 +33,7 @@ templ PanelSaid(p Page, id string, said Said) {
 // menu closes once an action is chosen, so one opening a tab leaves none standing over it, and the ⋮ stays out of sight while the record offers no
 // action, its menu empty.
 templ ActionsMenu(p Page, id string) {
-	<button id={ id + ".actions" } class="x panel-actions" type="button" popovertarget={ id + ".actionsMenu" } aria-label={ p.Words.Of(translations.WebActions) } title={ p.Words.Of(translations.WebActions) } style={ templ.SafeCSS(anchored("anchor-name", id+".actions")) }>⋮</button>
+	<button id={ id + ".actions" } class="x panel-actions" type="button" popovertarget={ id + ".actionsMenu" } aria-label={ p.Words.Of(wordkey.WebActions) } title={ p.Words.Of(wordkey.WebActions) } style={ templ.SafeCSS(anchored("anchor-name", id+".actions")) }>⋮</button>
 	<div id={ id + ".actionsMenu" } class="menu-pop panel-menu" popover hx-on:click="if (event.target.closest('button')) this.hidePopover()" style={ templ.SafeCSS(anchored("position-anchor", id+".actions")) }>
 		{ children... }
 	</div>

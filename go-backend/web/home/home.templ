@@ -11,7 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -37,7 +37,7 @@ templ home(p shell.Page, summary reports.Summary, custody []accounts.View) {
 			if p.Lacking(access.SeeSummary) == "" {
 				@opensTab(p, "capital", "summary.capital") {
 					<section id="summary.capital.card" class="card amount-card">
-						<span id="summary.capital.label" class="label">{ p.Words.Of(translations.ItemsCapital) }</span>
+						<span id="summary.capital.label" class="label">{ p.Words.Of(wordkey.ItemsCapital) }</span>
 						<b id="summary.capital">{ shell.Money(summary.Capital) } @shell.Riyal(p, "summary.capital.riyal")</b>
 					</section>
 				}
@@ -51,7 +51,7 @@ templ home(p shell.Page, summary reports.Summary, custody []accounts.View) {
 			}
 			for _, account := range custody {
 				<section id={ "home.custody." + account.ID.String() } class="card amount-card">
-					<span id={ "home.custodyName." + account.ID.String() } class="label">{ shell.PartsLine(p.Words.Of(translations.AccountsMyCustody), account.Name) }</span>
+					<span id={ "home.custodyName." + account.ID.String() } class="label">{ shell.PartsLine(p.Words.Of(wordkey.AccountsMyCustody), account.Name) }</span>
 					<b id={ "home.custodyBalance." + account.ID.String() }>{ shell.Money(account.Balance) } @shell.Riyal(p, "home.custodyBalance."+account.ID.String()+".riyal")</b>
 				</section>
 			}
@@ -65,27 +65,27 @@ templ summaryCard(p shell.Page, summary reports.Summary) {
 	<section id="summary.card" class="card summary">
 		if waitsForMe(p, summary) {
 			<div id="summary.pending" class="pending">
-				<strong id="summary.pendingCount">{ p.Words.Of(translations.SummaryPending, strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
+				<strong id="summary.pendingCount">{ p.Words.Of(wordkey.SummaryPending, strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
 				if summary.Waiting.ExpensesCount > 0 {
-					<small id="summary.pendingExpenses">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingExpenses), summary.Waiting.ExpensesCount), shell.Money(summary.Waiting.ExpensesAmount)) }</small>
+					<small id="summary.pendingExpenses">{ shell.Labelled(shell.Counted(p.Words.Of(wordkey.ReportsPendingExpenses), summary.Waiting.ExpensesCount), shell.Money(summary.Waiting.ExpensesAmount)) }</small>
 				}
 				if summary.Waiting.RevenueCount > 0 {
-					<small id="summary.pendingRevenue">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingRevenue), summary.Waiting.RevenueCount), shell.Money(summary.Waiting.RevenueAmount)) }</small>
+					<small id="summary.pendingRevenue">{ shell.Labelled(shell.Counted(p.Words.Of(wordkey.ReportsPendingRevenue), summary.Waiting.RevenueCount), shell.Money(summary.Waiting.RevenueAmount)) }</small>
 				}
 				if summary.Waiting.PartnersCount > 0 {
-					<small id="summary.pendingPartners">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingPartnersEquity), summary.Waiting.PartnersCount), shell.Money(summary.Waiting.PartnersAmount)) }</small>
+					<small id="summary.pendingPartners">{ shell.Labelled(shell.Counted(p.Words.Of(wordkey.ReportsPendingPartnersEquity), summary.Waiting.PartnersCount), shell.Money(summary.Waiting.PartnersAmount)) }</small>
 				}
 			</div>
 		}
 		if p.Lacking(access.SeeSummary) != "" {
 			<p id="summary.refused" class="hint">{ p.Lacking(access.SeeSummary) }</p>
 		} else {
-			<span id="summary.surplus.label" class="label">{ p.Words.Of(translations.SummarySurplus) }</span>
+			<span id="summary.surplus.label" class="label">{ p.Words.Of(wordkey.SummarySurplus) }</span>
 			<span id="summary.surplus" class="surplus">{ shell.Money(summary.Surplus) } @shell.Riyal(p, "summary.surplus.riyal")</span>
-			<span id="summary.completion" class="label">{ shell.Labelled(p.Words.Of(translations.SummaryCompletion), summary.CompletionPercent.Grouped()+"%") }</span>
+			<span id="summary.completion" class="label">{ shell.Labelled(p.Words.Of(wordkey.SummaryCompletion), summary.CompletionPercent.Grouped()+"%") }</span>
 			<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
 			if summary.WasReconciled {
-				<span id="summary.difference" class="label">{ shell.Labelled(p.Words.Of(translations.SummaryDifference), shell.Money(summary.ReconciliationDifference)) }</span>
+				<span id="summary.difference" class="label">{ shell.Labelled(p.Words.Of(wordkey.SummaryDifference), shell.Money(summary.ReconciliationDifference)) }</span>
 			}
 		}
 	</section>
@@ -153,12 +153,12 @@ templ opensTab(p shell.Page, tab, id string) {
 // home's one, «التكلفة (المصروفات - الإيرادات)» (G18) - the profit - the sales less the net cost - its percent of the net cost, and the distributions, each as the API works it out (BR-07).
 templ salesAndProfit(p shell.Page, summary reports.Summary) {
 	<section id="summary.sales.card" class="card summary">
-		<span id="summary.sales.label" class="label">{ p.Words.Of(translations.SummarySalesAndProfit) }</span>
+		<span id="summary.sales.label" class="label">{ p.Words.Of(wordkey.SummarySalesAndProfit) }</span>
 		<ul id="summary.sales.lines" class="shares">
 			@salesLink(p, "sales", shell.Money(summary.Sales))
-			@salesLine(p, "netCost", translations.SummaryNetCost, shell.Money(summary.NetCost))
-			@salesLine(p, "netProfit", translations.SummaryNetProfit, shell.Money(summary.NetProfit))
-			@salesLine(p, "profitPercent", translations.SummaryProfitPercent, statement.SharePercent(summary.ProfitPercent))
+			@salesLine(p, "netCost", wordkey.SummaryNetCost, shell.Money(summary.NetCost))
+			@salesLine(p, "netProfit", wordkey.SummaryNetProfit, shell.Money(summary.NetProfit))
+			@salesLine(p, "profitPercent", wordkey.SummaryProfitPercent, statement.SharePercent(summary.ProfitPercent))
 			@salesLink(p, "distributions", shell.Money(summary.Distributions))
 		</ul>
 	</section>

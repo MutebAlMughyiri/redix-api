@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -72,7 +72,7 @@ func (p Page) Lacking(permission access.Permission) string {
 	if p.May(permission) {
 		return ""
 	}
-	return p.Words.Of(translations.PermissionsNeeds) + " «" + p.Words.Of(permission.Word()) + "»"
+	return p.Words.Of(wordkey.PermissionsNeeds) + " «" + p.Words.Of(permission.Word()) + "»"
 }
 
 // Refusal is why p's caller may not change what permission allows, "" while they may: the project finished, which only reads (AC-04.1), then
@@ -88,7 +88,7 @@ func (p Page) Refusal(permission access.Permission) string {
 // one document for everyone needs them all (access.Whole, #106 R12), then permission, as the app's Project.wholeLacking says it.
 func (p Page) WholeLacking(permission access.Permission) string {
 	if !p.Caller.Access.SeesEveryTable(p.Project.ID) {
-		return p.Words.Of(translations.PermissionsNeedsEveryTable)
+		return p.Words.Of(wordkey.PermissionsNeedsEveryTable)
 	}
 	return p.Lacking(permission)
 }
@@ -97,7 +97,7 @@ func (p Page) WholeLacking(permission access.Permission) string {
 // then the project finished, then permission, as the app's Project.wholeRefusal says it.
 func (p Page) WholeRefusal(permission access.Permission) string {
 	if !p.Caller.Access.SeesEveryTable(p.Project.ID) {
-		return p.Words.Of(translations.PermissionsNeedsEveryTable)
+		return p.Words.Of(wordkey.PermissionsNeedsEveryTable)
 	}
 	return p.Refusal(permission)
 }
@@ -127,7 +127,7 @@ func (p Page) Location() *time.Location { return zones.Location(p.Project.TimeZo
 func (p Page) Finished() bool { return p.Project.Status == projects.Finished }
 
 // ProjectFinished is the word key of the one sentence a finished project's refusal says, whatever was refused (AC-04.1, findings row 529).
-const ProjectFinished = translations.ProjectsProjectFinished
+const ProjectFinished = wordkey.ProjectsProjectFinished
 
 // Change runs act as one change to p's project, as a route the API gates with Changes runs it: refused ProjectFinished in a finished project
 // (AC-04.1), as access.Gate.Changes refuses the app's, each page saying it in its own words as the app does; otherwise Writer.Run's. The one
@@ -146,7 +146,7 @@ func (s Site) Writer() changes.Writer { return changes.Writer{Database: s.Databa
 // StatusWord is the word of a project's status, as the app's project list chips it.
 func StatusWord(status projects.Status) string {
 	if status == projects.PendingApproval {
-		return translations.ProjectsPending
+		return wordkey.ProjectsPending
 	}
 	return "projects." + status.Name()
 }
@@ -166,7 +166,7 @@ func (s Site) starProject(w http.ResponseWriter, r *http.Request, p Page) {
 		p.defaultProject = uuid.Nil
 	} else {
 		err = projects.SetDefault(r.Context(), s.Database, p.Caller.UserID, starred)
-		p.defaultProject, notice = starred, p.Words.Of(translations.ProjectsDefaultSet, project.Name)
+		p.defaultProject, notice = starred, p.Words.Of(wordkey.ProjectsDefaultSet, project.Name)
 	}
 	if err != nil {
 		Failed(w, r, err)

@@ -18,7 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -39,8 +39,8 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 	figures := []struct {
 		text, refusal string
 		into          *fixed.Number
-	}{{typed.value, translations.ContractsInvalidValue, &terms.Value}, {typed.unitPrice, translations.ContractsInvalidUnitPrice, &terms.UnitPrice},
-		{typed.quantity, translations.ContractsInvalidQuantity, &terms.Quantity}}
+	}{{typed.value, wordkey.ContractsInvalidValue, &terms.Value}, {typed.unitPrice, wordkey.ContractsInvalidUnitPrice, &terms.UnitPrice},
+		{typed.quantity, wordkey.ContractsInvalidQuantity, &terms.Quantity}}
 	for _, figure := range figures {
 		number, isNumber := shell.TypedIn(figure.text)
 		switch {

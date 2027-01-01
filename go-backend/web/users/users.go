@@ -18,7 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -35,9 +35,9 @@ type usersShown struct {
 // it (redix-api #182).
 func (s usersShown) lastSeen(p shell.Page, person users.View) string {
 	if person.LastSeenAt.Equal(moment.Never.Time) {
-		return p.Words.Of(translations.UsersNeverSignedIn)
+		return p.Words.Of(wordkey.UsersNeverSignedIn)
 	}
-	return p.Words.Of(translations.UsersLastSeen, shell.MomentText(person.LastSeenAt, s.location))
+	return p.Words.Of(wordkey.UsersLastSeen, shell.MomentText(person.LastSeenAt, s.location))
 }
 
 // heldHere is what person holds in the project Users lists: the one line of theirs users.ListOf answers.
@@ -57,7 +57,7 @@ func (s usersShown) personOf(userID uuid.UUID) (users.View, bool) {
 
 // permissionCount is how many permissions person holds here, as the app's row counts them.
 func permissionCount(p shell.Page, person users.View) string {
-	return p.Words.Of(translations.PermissionsCount, strconv.Itoa(len(heldHere(person).Permissions)))
+	return p.Words.Of(wordkey.PermissionsCount, strconv.Itoa(len(heldHere(person).Permissions)))
 }
 
 // usersOf is Users for p's caller with the search text, through the rule the app's route answers (users.ListOf). The error is the database's.

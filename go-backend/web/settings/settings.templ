@@ -4,7 +4,7 @@
 package settings
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -19,16 +19,16 @@ templ meKept(p shell.Page) {
 // numberOfRowsForm is Number of rows in the details panel, as the app's field asks it: a whole number above 0, the browser saying so before it
 // is sent and the API again, and 50 kept for any larger (the owner, 30 Dec 2026, redix-api #235 R9 to R11).
 templ numberOfRowsForm(p shell.Page, typed, refusal string) {
-	@shell.PanelHead(p, "numberOfRows", p.Words.Of(translations.SharedSettingsNumberOfRows))
+	@shell.PanelHead(p, "numberOfRows", p.Words.Of(wordkey.SharedSettingsNumberOfRows))
 	<form id="numberOfRows.form" class="details-form" hx-post="/number-of-rows" hx-target="[id='web.details']">
 		<div class="field">
-			<label id="numberOfRows.field.label" for="numberOfRows.field">{ p.Words.Of(translations.SharedSettingsNumberOfRows) }</label>
+			<label id="numberOfRows.field.label" for="numberOfRows.field">{ p.Words.Of(wordkey.SharedSettingsNumberOfRows) }</label>
 			<input id="numberOfRows.field" name="numberOfRows" type="number" inputmode="numeric" min="1" step="1" required value={ typed } autofocus/>
-			<small id="numberOfRows.hint" class="hint">{ p.Words.Of(translations.SharedSettingsNumberOfRowsHint) }</small>
+			<small id="numberOfRows.hint" class="hint">{ p.Words.Of(wordkey.SharedSettingsNumberOfRowsHint) }</small>
 		</div>
 		@shell.RefusalLine(p, "numberOfRows.refusal", refusal)
 		<span id="numberOfRows.formActions" class="details-actions">
-			<button id="numberOfRows.save" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+			<button id="numberOfRows.save" class="primary small" type="submit">{ p.Words.Of(wordkey.UsersSave) }</button>
 		</span>
 	</form>
 }

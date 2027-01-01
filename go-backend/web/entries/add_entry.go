@@ -19,7 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -199,12 +199,12 @@ func (s site) savedForm(r *http.Request, p shell.Page, form entryForm, row entri
 		form.editing = row
 		form.typed.Set("lastChange", strconv.FormatInt(lastChange, 10))
 	}
-	form.said = shell.Said{Notice: translations.ExpensesSaved}
+	form.said = shell.Said{Notice: wordkey.ExpensesSaved}
 	if send {
-		form.said.Notice = translations.ExpensesSent
+		form.said.Notice = wordkey.ExpensesSent
 	}
 	if overrun {
-		form.said.Notice = translations.ContractorPaymentsSavedOverrun
+		form.said.Notice = wordkey.ContractorPaymentsSavedOverrun
 	}
 	return form, nil
 }
@@ -231,32 +231,32 @@ func (s site) keepEntryFile(r *http.Request, p shell.Page, carried store.Attachm
 	return carried, refusal, err
 }
 
-// EntryButton is an «إضافة قيد»: the Add entry it opens, or why it stands gray.
-type EntryButton struct{ address, refusal string }
+// Button is an «إضافة قيد»: the Add entry it opens, or why it stands gray.
+type Button struct{ address, refusal string }
 
 // NewEntry is the home's Add entry and Entries' New entry: Add entry on its first table, or gray, the project finished, or p's caller holding
 // neither RecordEntries, RecordRevenue nor RecordPartnersEquity (redix-api #208 D16, #226 D9).
-func NewEntry(p shell.Page) EntryButton {
+func NewEntry(p shell.Page) Button {
 	if p.Finished() {
-		return EntryButton{refusal: p.Words.Of(shell.ProjectFinished)}
+		return Button{refusal: p.Words.Of(shell.ProjectFinished)}
 	}
-	return EntryButton{address: "/tab/addEntry", refusal: p.TabRefusal("addEntry")}
+	return Button{address: "/tab/addEntry", refusal: p.TabRefusal("addEntry")}
 }
 
 // AddEntryOn is a report page's «إضافة قيد», at its top (redix-api #228): Add entry kept to the page's scope, starting on its first table
 // entries.Offered gives c's caller; or gray, the project finished, the permission of the page's side lacking, or every table of the page stopped.
 // The error is the database's.
-func AddEntryOn(p shell.Page, c changes.Change, scope EntryScope) (EntryButton, error) {
+func AddEntryOn(p shell.Page, c changes.Change, scope Scope) (Button, error) {
 	if p.Finished() {
-		return EntryButton{refusal: p.Words.Of(shell.ProjectFinished)}, nil
+		return Button{refusal: p.Words.Of(shell.ProjectFinished)}, nil
 	}
 	lines, err := entries.Offered(c)
 	if len(scope.within(lines)) > 0 {
-		return EntryButton{address: "/tab/addEntry?" + scope.values().Encode()}, err
+		return Button{address: "/tab/addEntry?" + scope.values().Encode()}, err
 	}
 	refusal := p.Lacking(entries.RecordedOn(structure.Expenses))
 	for _, side := range scope.Sides {
 		refusal = p.Lacking(entries.RecordedOn(side))
 	}
-	return EntryButton{refusal: cmp.Or(refusal, p.Words.Of(translations.CategoriesDisabled))}, err
+	return Button{refusal: cmp.Or(refusal, p.Words.Of(wordkey.CategoriesDisabled))}, err
 }

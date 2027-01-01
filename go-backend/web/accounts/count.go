@@ -15,7 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -109,7 +109,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request, p shell.Page) {
 		}
 		typed, isNumber := shell.TypedIn(text)
 		if !isNumber {
-			shown.refusal = translations.ReconciliationsInvalidAmount
+			shown.refusal = wordkey.ReconciliationsInvalidAmount
 			shell.Draw(w, r, http.StatusOK, countPage(p, shown))
 			return
 		}

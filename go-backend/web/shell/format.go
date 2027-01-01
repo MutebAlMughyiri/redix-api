@@ -9,10 +9,8 @@ import (
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // PartsLine is the non-empty of values, each apart from the next by a middle dot, as the app's partsLine joins them.
@@ -50,12 +48,6 @@ func TypedFigure(number fixed.Number) string {
 	}
 	return number.Plain()
 }
-
-// EntryKinds are the words of the ledger's kinds, as the app's chips name them (redix-app #104), a payout and a sale by their sides'
-// (redix-api #229): the Entries filters offer the kinds by them, and an account's history names an entry by its kind's.
-var EntryKinds = [...]string{ledger.Purchase: translations.EntriesPurchases, ledger.ContractorPayment: translations.EntriesContractorPayments, ledger.Revenue: translations.CategoriesSideRevenue,
-	ledger.PartnersEquity: translations.CategoriesSidePartnersEquity, ledger.Distribution: translations.CategoriesSidePartnersEquity,
-	ledger.Sale: translations.CategoriesSideRevenue}
 
 // ContractRemaining is what remains of a contract as the app's card writes it: nothing for a contract with no value.
 func ContractRemaining(contract contracts.View) string {

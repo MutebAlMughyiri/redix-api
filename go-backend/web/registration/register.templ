@@ -8,7 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -21,30 +21,30 @@ templ registerProject(p shell.Page, message string, typed registering) {
 			id="newProject.form"
 			hx-post="/register"
 			hx-target="[id='web.content']"
-			data-no-connection={ p.Words.Of(translations.ProjectsNoConnection) }
+			data-no-connection={ p.Words.Of(wordkey.ProjectsNoConnection) }
 			hx-on::send-error={ templ.JSUnsafeFuncCall(shell.SayNoConnection) }
 		>
-			<h1 id="newProject.title">{ p.Words.Of(translations.ProjectsNew) }</h1>
+			<h1 id="newProject.title">{ p.Words.Of(wordkey.ProjectsNew) }</h1>
 			if p.Notice != "" {
 				<p id="newProject.notice" class="notice" role="status">{ p.Notice }</p>
 			}
 			<p id="newProject.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.Words.Of(message) }</p>
 			<div class="field">
-				<label id="newProject.name.label" for="newProject.name">{ p.Words.Of(translations.ProjectsName) }</label>
+				<label id="newProject.name.label" for="newProject.name">{ p.Words.Of(wordkey.ProjectsName) }</label>
 				<input id="newProject.name" name="name" autofocus required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name }/>
 			</div>
 			<div class="field">
-				<label id="newProject.description.label" for="newProject.description">{ p.Words.Of(translations.ProjectsDescription) }</label>
+				<label id="newProject.description.label" for="newProject.description">{ p.Words.Of(wordkey.ProjectsDescription) }</label>
 				<textarea id="newProject.description" name="description" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ typed.description }</textarea>
 			</div>
 			<div class="field">
-				<label id="newProject.startDate.label" for="newProject.startDate">{ p.Words.Of(translations.ProjectsStartDate) }</label>
+				<label id="newProject.startDate.label" for="newProject.startDate">{ p.Words.Of(wordkey.ProjectsStartDate) }</label>
 				<input id="newProject.startDate" name="startDate" type="date" required value={ typed.startDate }/>
 			</div>
 			@unitsTyped(p, typed.units, false)
-			<button id="newProject.submit" class="primary" type="submit">{ p.Words.Of(translations.ProjectsCreate) }</button>
+			<button id="newProject.submit" class="primary" type="submit">{ p.Words.Of(wordkey.ProjectsCreate) }</button>
 			<div class="form-links">
-				<a id="newProject.cancel" href="#" hx-delete="/tab/registerProject" hx-target="[id='web.content']">{ p.Words.Of(translations.CommonCancel) }</a>
+				<a id="newProject.cancel" href="#" hx-delete="/tab/registerProject" hx-target="[id='web.content']">{ p.Words.Of(wordkey.CommonCancel) }</a>
 			</div>
 		</form>
 	</div>
@@ -55,14 +55,14 @@ templ registerProject(p shell.Page, message string, typed registering) {
 // again for the next one when focus is true.
 templ unitsTyped(p shell.Page, units []string, focus bool) {
 	<fieldset id="newProject.units" class="list-field">
-		<legend id="newProject.unitsHeading">{ p.Words.Of(translations.ProjectsUnits) }</legend>
+		<legend id="newProject.unitsHeading">{ p.Words.Of(wordkey.ProjectsUnits) }</legend>
 		<div class="toolbar">
 			<input
 				id="newProject.unitName"
 				name="unitName"
 				maxlength={ strconv.Itoa(naming.MaxLength) }
-				aria-label={ p.Words.Of(translations.ProjectsUnitName) }
-				placeholder={ p.Words.Of(translations.ProjectsUnitName) }
+				aria-label={ p.Words.Of(wordkey.ProjectsUnitName) }
+				placeholder={ p.Words.Of(wordkey.ProjectsUnitName) }
 				autofocus?={ focus }
 				hx-on:keydown="if (event.key === 'Enter') { event.preventDefault(); this.nextElementSibling.click() }"
 			/>
@@ -74,7 +74,7 @@ templ unitsTyped(p shell.Page, units []string, focus bool) {
 				hx-params="unit,unitName"
 				hx-target="[id='newProject.units']"
 				hx-swap="outerHTML"
-			>{ p.Words.Of(translations.ProjectsAddUnit) }</button>
+			>{ p.Words.Of(wordkey.ProjectsAddUnit) }</button>
 		</div>
 		<div class="chips">
 			for index, unit := range units {
@@ -85,7 +85,7 @@ templ unitsTyped(p shell.Page, units []string, focus bool) {
 						id={ "newProject.unit." + strconv.Itoa(index) + ".remove" }
 						class="remove"
 						type="button"
-						aria-label={ p.Words.Of(translations.SwipeRemove) }
+						aria-label={ p.Words.Of(wordkey.SwipeRemove) }
 						hx-post="/register/units"
 						hx-params="unit,remove"
 						hx-vals={ `{"remove":"` + strconv.Itoa(index) + `"}` }

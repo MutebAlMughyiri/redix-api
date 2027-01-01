@@ -19,7 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -60,7 +60,7 @@ func kindOf(p shell.Page, column structure.Column) string {
 	for _, choice := range column.Choices {
 		names = append(names, choice.Name)
 	}
-	return shell.Labelled(said, strings.Join(names, p.Words.Of(translations.CommonListSeparator)))
+	return shell.Labelled(said, strings.Join(names, p.Words.Of(wordkey.CommonListSeparator)))
 }
 
 // columnsOf is the project's Columns, read through the rules the app's routes answer. The error is the database's.
@@ -175,9 +175,9 @@ func (s site) removeQuestion(ctx context.Context, p shell.Page, shown columnsSho
 	}
 	tables := shell.PartsLine(shown.tables[column.ID]...)
 	if column.Holds.IsValue() {
-		return []string{p.Words.Of(translations.ColumnsRemoveValues, column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries)), tables}, nil
+		return []string{p.Words.Of(wordkey.ColumnsRemoveValues, column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries)), tables}, nil
 	}
-	return []string{p.Words.Of(translations.ColumnsRemoveFact, column.Name, strconv.Itoa(use.Entries)), tables}, nil
+	return []string{p.Words.Of(wordkey.ColumnsRemoveFact, column.Name, strconv.Itoa(use.Entries)), tables}, nil
 }
 
 // choiceNames is the names of the choices typed for a new column, in order; structure.AddColumn leaves an empty one out (D4).
@@ -193,7 +193,7 @@ func (t columnTyped) choiceNames() []string {
 // finished project.
 func columnRemoveRefusal(p shell.Page, column structure.Column) string {
 	if column.Holds.IsFixed() {
-		return p.Words.Of(translations.ColumnsFixedColumn)
+		return p.Words.Of(wordkey.ColumnsFixedColumn)
 	}
 	return p.Refusal(access.DeleteColumns)
 }

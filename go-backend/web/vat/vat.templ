@@ -9,7 +9,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -18,10 +18,10 @@ import (
 // many they are, their total and how many have no file. Read only.
 templ vatPage(p shell.Page, shown vatShown, offered []int) {
 	<div class="view-head">
-		<h2 id="vat.title">{ p.Words.Of(translations.VatTitle) }</h2>
+		<h2 id="vat.title">{ p.Words.Of(wordkey.VatTitle) }</h2>
 		<span id="vat.actions" class="head-actions">
-			@shell.FileLink("vat.file.excel", shown.fileAddress(p, "xlsx"), p.Words.Of(translations.ReportsExcel), shown.fileReason(p))
-			@shell.FileLink("vat.file.files", shown.fileAddress(p, "zip"), p.Words.Of(translations.VatFiles), shown.filesReason(p))
+			@shell.FileLink("vat.file.excel", shown.fileAddress(p, "xlsx"), p.Words.Of(wordkey.ReportsExcel), shown.fileReason(p))
+			@shell.FileLink("vat.file.files", shown.fileAddress(p, "zip"), p.Words.Of(wordkey.VatFiles), shown.filesReason(p))
 		</span>
 	</div>
 	<nav id="vat.years" class="segmented">
@@ -36,21 +36,21 @@ templ vatPage(p shell.Page, shown vatShown, offered []int) {
 	</nav>
 	<form id="vat.period" class="filters" hx-get="/tab/vat" hx-target="[id='web.content']" hx-trigger="change">
 		<input id="vat.yearShown" type="hidden" name="year" value={ strconv.Itoa(shown.year) }/>
-		<label id="vat.from.label" for="vat.from">{ p.Words.Of(translations.VatFrom) }</label>
+		<label id="vat.from.label" for="vat.from">{ p.Words.Of(wordkey.VatFrom) }</label>
 		<input id="vat.from" type="date" name="from" required value={ shown.vat.First.Format(time.DateOnly) }/>
-		<label id="vat.to.label" for="vat.to">{ p.Words.Of(translations.VatTo) }</label>
+		<label id="vat.to.label" for="vat.to">{ p.Words.Of(wordkey.VatTo) }</label>
 		<input id="vat.to" type="date" name="to" required min={ shown.vat.First.Format(time.DateOnly) } max={ reports.LastVatDay(shown.vat.First).Format(time.DateOnly) } value={ shown.vat.Last.Format(time.DateOnly) }/>
 	</form>
 	if shown.refusal != "" {
 		<p id="vat.refusal" class="refusal">{ shown.refusal }</p>
 	} else if len(shown.vat.Expenses) == 0 {
-		<p id="vat.empty" class="empty">{ p.Words.Of(translations.VatEmpty) }</p>
+		<p id="vat.empty" class="empty">{ p.Words.Of(wordkey.VatEmpty) }</p>
 	} else {
 		@vatRows(p, shown)
 		<p id="vat.sum" class="sum">
-			<span id="vat.count" class="hint">{ p.Words.Of(translations.ReportsEntriesCount, strconv.Itoa(len(shown.vat.Expenses))) }</span>
-			<b id="vat.total" class="big">{ p.Words.Of(translations.ReportsTotal) } { shell.Money(shown.vat.Total()) } @shell.Riyal(p, "vat.total.riyal")</b>
-			<span id="vat.withoutFiles" class="hint">{ p.Words.Of(translations.VatWithoutFiles, strconv.Itoa(shown.vat.WithoutFiles())) }</span>
+			<span id="vat.count" class="hint">{ p.Words.Of(wordkey.ReportsEntriesCount, strconv.Itoa(len(shown.vat.Expenses))) }</span>
+			<b id="vat.total" class="big">{ p.Words.Of(wordkey.ReportsTotal) } { shell.Money(shown.vat.Total()) } @shell.Riyal(p, "vat.total.riyal")</b>
+			<span id="vat.withoutFiles" class="hint">{ p.Words.Of(wordkey.VatWithoutFiles, strconv.Itoa(shown.vat.WithoutFiles())) }</span>
 		</p>
 	}
 }
@@ -61,12 +61,12 @@ templ vatRows(p shell.Page, shown vatShown) {
 		<table id="vat.rows" class="grid">
 			<thead>
 				<tr>
-					<th id="vat.rows.head.number" class="num">{ p.Words.Of(translations.EntriesNumber) }</th>
-					<th id="vat.rows.head.date">{ p.Words.Of(translations.VatDate) }</th>
-					<th id="vat.rows.head.party">{ p.Words.Of(translations.VatParty) }</th>
-					<th id="vat.rows.head.description">{ p.Words.Of(translations.VatDescription) }</th>
-					<th id="vat.rows.head.vatNumber">{ p.Words.Of(translations.VatVatNumber) }</th>
-					<th id="vat.rows.head.total" class="num">{ p.Words.Of(translations.VatTotal) }</th>
+					<th id="vat.rows.head.number" class="num">{ p.Words.Of(wordkey.EntriesNumber) }</th>
+					<th id="vat.rows.head.date">{ p.Words.Of(wordkey.VatDate) }</th>
+					<th id="vat.rows.head.party">{ p.Words.Of(wordkey.VatParty) }</th>
+					<th id="vat.rows.head.description">{ p.Words.Of(wordkey.VatDescription) }</th>
+					<th id="vat.rows.head.vatNumber">{ p.Words.Of(wordkey.VatVatNumber) }</th>
+					<th id="vat.rows.head.total" class="num">{ p.Words.Of(wordkey.VatTotal) }</th>
 				</tr>
 			</thead>
 			<tbody>

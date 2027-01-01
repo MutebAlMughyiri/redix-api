@@ -22,7 +22,7 @@ func (s Site) home(w http.ResponseWriter, r *http.Request) {
 	if err == nil && onAPhone(r) && !choseTheWeb(r) {
 		p.content = phonePage(p)
 	} else if err == nil {
-		p, err = s.ShellFor(w, r, p)
+		p, err = s.ForSession(w, r, p)
 	}
 	if err != nil {
 		Failed(w, r, err)
@@ -49,8 +49,8 @@ func (s Site) webAnyway(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// ShellFor is p as r's session leaves it: open for a signed-in caller, the sign-in form otherwise. The error is the database's.
-func (s Site) ShellFor(w http.ResponseWriter, r *http.Request, p Page) (Page, error) {
+// ForSession is p as r's session leaves it: open for a signed-in caller, the sign-in form otherwise. The error is the database's.
+func (s Site) ForSession(w http.ResponseWriter, r *http.Request, p Page) (Page, error) {
 	caller, signedIn, err := s.session(w, r)
 	if err != nil || !signedIn {
 		p.content = signInForm(p, ended(r), "")

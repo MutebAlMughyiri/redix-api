@@ -20,6 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -218,9 +219,9 @@ func (p Page) shortcut(key, keys string) string {
 // closeTip is the tip of a tab's close button: Close, and on the tab in front Alt+W too, which closes it from anywhere (findings rows 308, 319).
 func (p Page) closeTip(name string) templ.Attributes {
 	if name != p.View.Active {
-		return templ.Attributes{"data-tip": p.Words.Of(translations.WebClose)}
+		return templ.Attributes{"data-tip": p.Words.Of(wordkey.WebClose)}
 	}
-	return templ.Attributes{"data-tip": p.shortcut(translations.WebClose, "Alt+W")}
+	return templ.Attributes{"data-tip": p.shortcut(wordkey.WebClose, "Alt+W")}
 }
 
 // PostedIDs is the ids a reorder posts in their new order, comma separated, leaving out what is no id (findings row 386).

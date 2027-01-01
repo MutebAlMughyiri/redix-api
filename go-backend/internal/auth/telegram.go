@@ -22,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -113,7 +114,7 @@ func (t Telegram) answer(ctx context.Context, message telegramMessage) {
 		t.log.Error("a Telegram message was not answered", "error", err)
 		return
 	}
-	buttons := any(map[string]any{"keyboard": [][]map[string]any{{{"text": words[translations.TelegramShareNumber], "request_contact": true}}},
+	buttons := any(map[string]any{"keyboard": [][]map[string]any{{{"text": words[wordkey.TelegramShareNumber], "request_contact": true}}},
 		"resize_keyboard": true})
 	if linked {
 		buttons = map[string]bool{"remove_keyboard": true}
@@ -129,13 +130,13 @@ func (t Telegram) answer(ctx context.Context, message telegramMessage) {
 func (t Telegram) replyTo(ctx context.Context, message telegramMessage, words map[string]string) (string, bool, error) {
 	contact := message.Contact
 	if strings.TrimSpace(message.Text) == "/stop" {
-		return words[translations.TelegramStopped], false, t.database.InTx(ctx, func(q *store.Queries) error { return q.UnlinkTelegram(ctx, message.Chat.ID) })
+		return words[wordkey.TelegramStopped], false, t.database.InTx(ctx, func(q *store.Queries) error { return q.UnlinkTelegram(ctx, message.Chat.ID) })
 	}
 	if contact.UserID == 0 {
-		return words[translations.TelegramStart], false, nil
+		return words[wordkey.TelegramStart], false, nil
 	}
 	if contact.UserID != message.From.ID {
-		return words[translations.TelegramShareYourOwn], false, nil
+		return words[wordkey.TelegramShareYourOwn], false, nil
 	}
 	code := ""
 	err := t.database.InTx(ctx, func(q *store.Queries) error {
@@ -154,9 +155,9 @@ func (t Telegram) replyTo(ctx context.Context, message telegramMessage, words ma
 		return err
 	})
 	if err != nil || code == "" {
-		return words[translations.SignInNoAccountForNumber], false, err
+		return words[wordkey.SignInNoAccountForNumber], false, err
 	}
-	return translations.Fill(words[translations.SignInCodeMessage], code), true, nil
+	return translations.Fill(words[wordkey.SignInCodeMessage], code), true, nil
 }
 
 // sendCode sends code to chat in language, as signIn.codeMessage (R1, R8); nothing to no chat, as a number with no Telegram linked yet has (G1).
@@ -165,7 +166,7 @@ func (t Telegram) sendCode(ctx context.Context, chat int64, code, language strin
 	if chat == 0 {
 		return
 	}
-	t.send(ctx, chat, translations.Fill(t.words.In(language)[translations.SignInCodeMessage], code), map[string]bool{"remove_keyboard": true})
+	t.send(ctx, chat, translations.Fill(t.words.In(language)[wordkey.SignInCodeMessage], code), map[string]bool{"remove_keyboard": true})
 }
 
 // Message writes text to chat with rows of buttons under it, each opening its link, as the courier carries the welcome to a project

@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -30,10 +30,10 @@ type reportSide struct {
 
 // expensesSide and revenueSide are the item reports' sides, each a tab of its own, opened from Reports.
 var (
-	expensesSide = reportSide{"expenses", translations.SummaryExpenses, structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	expensesSide = reportSide{"expenses", wordkey.SummaryExpenses, structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.Categories, summary.Expenses
 	}}
-	revenueSide = reportSide{"revenue", translations.SummaryRevenue, structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	revenueSide = reportSide{"revenue", wordkey.SummaryRevenue, structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.RevenueCategories, summary.Revenue
 	}}
 )
@@ -45,7 +45,7 @@ type itemReports struct {
 	categories []reports.CategoryTotal
 	total      fixed.Number
 	text       string
-	addEntry   entries.EntryButton
+	addEntry   entries.Button
 }
 
 // itemCount is how many items the side's categories hold.
@@ -70,7 +70,7 @@ func (s site) itemReportsIn(side reportSide, r *http.Request, p shell.Page) (tem
 	shown := itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}
 	if err == nil {
 		c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.Project.ID, Access: p.Caller.Access, Language: p.Caller.Language}
-		shown.addEntry, err = entries.AddEntryOn(p, c, entries.EntryScope{Sides: []structure.Side{side.side}})
+		shown.addEntry, err = entries.AddEntryOn(p, c, entries.Scope{Sides: []structure.Side{side.side}})
 	}
 	return itemReportsPage(p, shown), err
 }

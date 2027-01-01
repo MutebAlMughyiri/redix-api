@@ -8,7 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/histories"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -21,7 +21,7 @@ templ historyPerson(p shell.Page, shown history) {
 // that there is nothing yet.
 templ historyList(p shell.Page, shown history) {
 	if len(shown.rows) == 0 {
-		<p id={ shown.name + ".empty" } class="empty">{ p.Words.Of(translations.HistoryEmpty) }</p>
+		<p id={ shown.name + ".empty" } class="empty">{ p.Words.Of(wordkey.HistoryEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id={ shown.name + ".table" } class="grid lines">
@@ -52,14 +52,14 @@ templ historyKind(p shell.Page, shown history, kinds []histories.HistoryArea) {
 // projectHistoryPage is «سجل المشروع» as the app's screen shows it: a search, the kind and the person to narrow by, then each line, newest first.
 templ projectHistoryPage(p shell.Page, shown history) {
 	<div class="view-head">
-		<h2 id="projectHistory.title">{ p.Words.Of(translations.HistoryProjectTitle) }</h2>
+		<h2 id="projectHistory.title">{ p.Words.Of(wordkey.HistoryProjectTitle) }</h2>
 		<span id="projectHistory.actions" class="head-actions">
 			@shell.SearchToggle(p, "projectHistory.searchToggle", "/tab/projectHistory")
 		</span>
 	</div>
 	if p.Searching {
 		<form id="projectHistory.filters" class="filters" hx-get="/tab/projectHistory" hx-target="[id='web.content']" hx-trigger={ shell.FiltersTrigger }>
-			@shell.SearchField(p, "projectHistory", translations.HistoryProjectTitle, shown.query.Get("text"))
+			@shell.SearchField(p, "projectHistory", wordkey.HistoryProjectTitle, shown.query.Get("text"))
 			@shell.FilterPanel(p, "projectHistory.filter", shell.Active(shown.kindFilter(p, projectAreas).On(p), shown.personFilter(p).On(p))) {
 				@historyKind(p, shown, projectAreas)
 				@historyPerson(p, shown)
@@ -72,7 +72,7 @@ templ projectHistoryPage(p shell.Page, shown history) {
 // myHistoryPage is «سجلي» as the app's screen shows it: a search and the kind to narrow by, then each line of the person's own login.
 templ myHistoryPage(p shell.Page, shown history) {
 	<div class="view-head">
-		<h2 id="myHistory.title">{ p.Words.Of(translations.HistoryMyTitle) }</h2>
+		<h2 id="myHistory.title">{ p.Words.Of(wordkey.HistoryMyTitle) }</h2>
 		<span id="myHistory.person" class="hint">{ p.Me.DisplayName }</span>
 		<span id="myHistory.actions" class="head-actions">
 			@shell.SearchToggle(p, "myHistory.searchToggle", "/tab/myHistory")
@@ -80,7 +80,7 @@ templ myHistoryPage(p shell.Page, shown history) {
 	</div>
 	if p.Searching {
 		<form id="myHistory.filters" class="filters" hx-get="/tab/myHistory" hx-target="[id='web.content']" hx-trigger={ shell.FiltersTrigger }>
-			@shell.SearchField(p, "myHistory", translations.HistoryMyTitle, shown.query.Get("text"))
+			@shell.SearchField(p, "myHistory", wordkey.HistoryMyTitle, shown.query.Get("text"))
 			@shell.FilterPanel(p, "myHistory.filter", shell.Active(shown.kindFilter(p, loginAreas).On(p))) {
 				@historyKind(p, shown, loginAreas)
 			}
@@ -93,7 +93,7 @@ templ myHistoryPage(p shell.Page, shown history) {
 // what was decided on which entry, a rejection's reason, and who decided it when - newest first, the next page loading as the person scrolls (redix-api #235 R5).
 templ approvalHistoryPage(p shell.Page, history history) {
 	<div class="view-head">
-		<h2 id="approvalHistory.title">{ p.Words.Of(translations.ApprovalsHistory) }</h2>
+		<h2 id="approvalHistory.title">{ p.Words.Of(wordkey.ApprovalsHistory) }</h2>
 		<span id="approvalHistory.actions" class="head-actions">
 			@shell.SearchToggle(p, "approvalHistory.searchToggle", "/tab/approvalHistory")
 		</span>
@@ -106,7 +106,7 @@ templ approvalHistoryPage(p shell.Page, history history) {
 			hx-target="[id='web.content']"
 			hx-trigger={ shell.FiltersTrigger }
 		>
-			@shell.SearchField(p, "approvalHistory", translations.ApprovalsHistory, history.query.Get("text"))
+			@shell.SearchField(p, "approvalHistory", wordkey.ApprovalsHistory, history.query.Get("text"))
 			@shell.FilterPanel(p, "approvalHistory.filter", shell.Active(approvalKindFilter(p, history).On(p), history.personFilter(p).On(p))) {
 				@shell.FilterGroup(p, approvalKindFilter(p, history))
 				@historyPerson(p, history)
@@ -120,7 +120,7 @@ templ approvalHistoryPage(p shell.Page, history history) {
 // newest first, the next page loading as the person scrolls (redix-api #235 R5).
 templ accountHistoryPage(p shell.Page, shown history, listed []accounts.View) {
 	<div class="view-head">
-		<h2 id="accountHistory.title">{ p.Words.Of(translations.AccountsHistory) }</h2>
+		<h2 id="accountHistory.title">{ p.Words.Of(wordkey.AccountsHistory) }</h2>
 		<span id="accountHistory.actions" class="head-actions">
 			@shell.SearchToggle(p, "accountHistory.searchToggle", "/tab/accountHistory")
 		</span>
@@ -133,7 +133,7 @@ templ accountHistoryPage(p shell.Page, shown history, listed []accounts.View) {
 			hx-target="[id='web.content']"
 			hx-trigger={ shell.FiltersTrigger }
 		>
-			@shell.SearchField(p, "accountHistory", translations.AccountsHistory, shown.query.Get("text"))
+			@shell.SearchField(p, "accountHistory", wordkey.AccountsHistory, shown.query.Get("text"))
 			@shell.FilterPanel(p, "accountHistory.filter", shell.Active(shown.accountFilter(p, listed).On(p), shown.personFilter(p).On(p))) {
 				@shell.FilterGroup(p, shown.accountFilter(p, listed))
 				@historyPerson(p, shown)

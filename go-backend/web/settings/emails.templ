@@ -6,24 +6,24 @@ package settings
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 // emailsPanel is Settings' email in the details panel (redix-api #124 R7, G6): what it is for, a tick for each kind the bell tells, named by the
 // bell's own words, and why only the welcome is mailed while the address is unproven.
 templ emailsPanel(p shell.Page, choices users.EmailChoices) {
-	@shell.PanelHead(p, "emails", p.Words.Of(translations.EmailsTitle))
+	@shell.PanelHead(p, "emails", p.Words.Of(wordkey.EmailsTitle))
 	<form id="emails.form" class="details-form" hx-post="/emails" hx-target="[id='web.details']">
-		<p id="emails.explain" class="hint">{ p.Words.Of(translations.EmailsExplain) }</p>
+		<p id="emails.explain" class="hint">{ p.Words.Of(wordkey.EmailsExplain) }</p>
 		if !choices.IsProven {
-			<p id="emails.notProven" class="hint">{ p.Words.Of(translations.EmailsNotProven) }</p>
+			<p id="emails.notProven" class="hint">{ p.Words.Of(wordkey.EmailsNotProven) }</p>
 		}
 		for _, choice := range choices.Kinds {
 			<label id={ "emails.kind." + choice.Kind } class="filter-button toggle-filter"><input id={ "emails.kind." + choice.Kind + ".input" } type="checkbox" name="byEmail" value={ choice.Kind } checked?={ choice.ByEmail }/>{ p.Words.Of("notifications." + choice.Kind) }</label>
 		}
 		<span id="emails.formActions" class="details-actions">
-			<button id="emails.save" class="primary small" type="submit">{ p.Words.Of(translations.EmailsSave) }</button>
+			<button id="emails.save" class="primary small" type="submit">{ p.Words.Of(wordkey.EmailsSave) }</button>
 		</span>
 	</form>
 }

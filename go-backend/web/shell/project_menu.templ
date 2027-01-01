@@ -7,13 +7,13 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // ProjectMenu is the top bar's list of the caller's projects, each with its star, the default one filled (AC-37.1); notice says what a star just
 // did. A star answers this list in place, so it stays open.
 templ ProjectMenu(p Page, notice string) {
-	<h4 id="web.projects.title">{ p.Words.Of(translations.ProjectsChoose) }</h4>
+	<h4 id="web.projects.title">{ p.Words.Of(wordkey.ProjectsChoose) }</h4>
 	if notice != "" {
 		<p id="web.projects.notice" class="notice" role="status">{ notice }</p>
 	}
@@ -25,8 +25,8 @@ templ ProjectMenu(p Page, notice string) {
 					id={ "projects.star." + project.ID.String() }
 					class="star"
 					type="button"
-					title={ p.Words.Of(translations.ProjectsDefaultProject) }
-					aria-label={ p.Words.Of(translations.ProjectsDefaultProject) }
+					title={ p.Words.Of(wordkey.ProjectsDefaultProject) }
+					aria-label={ p.Words.Of(wordkey.ProjectsDefaultProject) }
 					aria-pressed={ strconv.FormatBool(project.ID == p.defaultProject) }
 					hx-post={ "/project/" + project.ID.String() + "/default" }
 					hx-target="[id='web.projects']"
@@ -42,8 +42,8 @@ templ ProjectMenu(p Page, notice string) {
 		</div>
 	}
 	@myJoinRequests(p)
-	<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject" hx-target="[id='web.content']">{ p.Words.Of(translations.ProjectsNew) }</a>
-	<a id="projects.join" class="menu-link" href="#" hx-get="/tab/joinProject" hx-target="[id='web.content']">{ p.Words.Of(translations.ProjectsJoin) }</a>
+	<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject" hx-target="[id='web.content']">{ p.Words.Of(wordkey.ProjectsNew) }</a>
+	<a id="projects.join" class="menu-link" href="#" hx-get="/tab/joinProject" hx-target="[id='web.content']">{ p.Words.Of(wordkey.ProjectsJoin) }</a>
 }
 
 // ProjectMenuBeside is the project menu carried out of band beside an answer that changed the projects it lists.
@@ -55,10 +55,10 @@ templ ProjectMenuBeside(p Page) {
 
 // projectList is the caller's projects while they choose one, as the app lands on its list (redix-api #165); one they may not open stands gray.
 templ projectList(p Page) {
-	<div class="view-head"><h2 id="projects.title">{ p.Words.Of(translations.ProjectsChoose) }</h2></div>
-	<p id="projects.hint" class="hint">{ p.Words.Of(translations.ProjectsChooseHint) }</p>
+	<div class="view-head"><h2 id="projects.title">{ p.Words.Of(wordkey.ProjectsChoose) }</h2></div>
+	<p id="projects.hint" class="hint">{ p.Words.Of(wordkey.ProjectsChooseHint) }</p>
 	if len(p.projects) == 0 {
-		<p id="projects.empty" class="empty">{ p.Words.Of(translations.ProjectsEmpty) }</p>
+		<p id="projects.empty" class="empty">{ p.Words.Of(wordkey.ProjectsEmpty) }</p>
 	}
 	<div class="cards">
 		for _, project := range p.projects {
@@ -81,7 +81,7 @@ templ projectChoice(p Page, project projects.View, idPrefix string) {
 	>
 		<span id={ idPrefix + project.ID.String() + ".name" }>{ project.Name }</span>
 		if project.IsInactive {
-			<small id={ idPrefix + project.ID.String() + ".inactive" }>{ p.Words.Of(translations.ProjectsInactive) }</small>
+			<small id={ idPrefix + project.ID.String() + ".inactive" }>{ p.Words.Of(wordkey.ProjectsInactive) }</small>
 		}
 		<span id={ idPrefix + project.ID.String() + ".status" } class={ "state", project.Status.Name() }>{ p.Words.Of(StatusWord(project.Status)) }</span>
 	</button>

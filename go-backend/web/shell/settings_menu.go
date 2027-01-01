@@ -6,7 +6,7 @@ package shell
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -18,5 +18,5 @@ func emailsText(p Page, choices users.EmailChoices) string {
 			on++
 		}
 	}
-	return p.Words.Of(translations.EmailsLine, strconv.Itoa(on))
+	return p.Words.Of(wordkey.EmailsLine, strconv.Itoa(on))
 }

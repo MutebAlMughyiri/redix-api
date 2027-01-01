@@ -13,10 +13,10 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// EntryScope is the tables a report page's «إضافة قيد» keeps Add entry to (redix-api #228, the owner 28 Dec 2026): its side's, but a built-in
+// Scope is the tables a report page's «إضافة قيد» keeps Add entry to (redix-api #228, the owner 28 Dec 2026): its side's, but a built-in
 // item's, which its own page keeps (#229 G14); its item's; or the one table it shows, carried in the query and the form as scope.side, scope.item and scope.table. A scope naming none keeps every table, as
 // the home's and Entries' Add entry does.
-type EntryScope struct {
+type Scope struct {
 	// Sides is the side it keeps, none for a scope naming none.
 	Sides       []structure.Side
 	Item, Table uuid.UUID
@@ -24,7 +24,7 @@ type EntryScope struct {
 
 // holds says whether the scope keeps the table of item: an item's scope that item's, the one table it names or any; a side's the side's items
 // but the built-in ones.
-func (s EntryScope) holds(item entries.OfferedItem, table entries.OfferedTable) bool {
+func (s Scope) holds(item entries.OfferedItem, table entries.OfferedTable) bool {
 	if s.Item != uuid.Nil {
 		return s.Item == item.ID && (s.Table == uuid.Nil || s.Table == table.ID)
 	}
@@ -32,7 +32,7 @@ func (s EntryScope) holds(item entries.OfferedItem, table entries.OfferedTable) 
 }
 
 // within is lines holding only the tables the scope keeps, an item or a line left with none taken out.
-func (s EntryScope) within(lines []entries.OfferedLine) []entries.OfferedLine {
+func (s Scope) within(lines []entries.OfferedLine) []entries.OfferedLine {
 	var kept []entries.OfferedLine
 	for _, line := range lines {
 		var items []entries.OfferedItem
@@ -50,7 +50,7 @@ func (s EntryScope) within(lines []entries.OfferedLine) []entries.OfferedLine {
 }
 
 // values is the scope as Add entry's address carries it.
-func (s EntryScope) values() url.Values {
+func (s Scope) values() url.Values {
 	values := url.Values{"scope.side": {""}}
 	for _, side := range s.Sides {
 		values.Set("scope.side", side.Name())
@@ -65,10 +65,10 @@ func (s EntryScope) values() url.Values {
 }
 
 // scopeOf is the scope typed carries, a side it does not name none.
-func scopeOf(typed url.Values) EntryScope {
+func scopeOf(typed url.Values) Scope {
 	item, _ := uuid.Parse(typed.Get("scope.item"))
 	table, _ := uuid.Parse(typed.Get("scope.table"))
-	scope := EntryScope{Item: item, Table: table}
+	scope := Scope{Item: item, Table: table}
 	if side, named := structure.SideNamed(typed.Get("scope.side")); named {
 		scope.Sides = []structure.Side{side}
 	}

@@ -16,7 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -40,9 +40,9 @@ func supplierDetails(p shell.Page, supplier suppliers.View) string {
 	standing := ""
 	switch {
 	case !supplier.IsActive:
-		standing = p.Words.Of(translations.SuppliersDisabled)
+		standing = p.Words.Of(wordkey.SuppliersDisabled)
 	case supplier.Pending():
-		standing = p.Words.Of(translations.SuppliersPendingApproval)
+		standing = p.Words.Of(wordkey.SuppliersPendingApproval)
 	}
 	return shell.PartsLine(standing, supplier.VatNumber)
 }

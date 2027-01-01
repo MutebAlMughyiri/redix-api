@@ -15,7 +15,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -73,7 +73,7 @@ func (s structureShown) itemMoves(p shell.Page, item structure.ItemView, standsA
 // G2), as the rule refuses it, then the permission, as p.refusal says it.
 func itemRefusal(p shell.Page, item structure.ItemView, needs access.Permission) string {
 	if item.BuiltIn != structure.NotBuiltIn {
-		return p.Words.Of(translations.CategoriesBuiltInItem)
+		return p.Words.Of(wordkey.CategoriesBuiltInItem)
 	}
 	return p.Refusal(needs)
 }
@@ -84,7 +84,7 @@ func itemDeletionRefusal(p shell.Page, item structure.ItemView) string {
 	if refusal := itemRefusal(p, item, access.DeleteItems); refusal != "" || len(item.Tables) == 0 {
 		return refusal
 	}
-	return p.Words.Of(translations.CategoriesItemHasTables)
+	return p.Words.Of(wordkey.CategoriesItemHasTables)
 }
 
 // categoryOf is the main category with categoryID.
@@ -113,12 +113,12 @@ func (s structureShown) categoriesFor(side structure.Side) []structure.LineView 
 
 // itemLine is what an item's row says under its name: that it stands alone when it does, then how many tables it has, or that it is disabled.
 func itemLine(p shell.Page, item structure.ItemView, standsAlone bool) string {
-	alone, tables := "", p.Words.Of(translations.ReportsTablesCount, strconv.Itoa(len(item.Tables)))
+	alone, tables := "", p.Words.Of(wordkey.ReportsTablesCount, strconv.Itoa(len(item.Tables)))
 	if standsAlone {
-		alone = p.Words.Of(translations.CategoriesStandsAlone)
+		alone = p.Words.Of(wordkey.CategoriesStandsAlone)
 	}
 	if !item.IsActive {
-		tables = p.Words.Of(translations.CategoriesDisabled)
+		tables = p.Words.Of(wordkey.CategoriesDisabled)
 	}
 	return shell.PartsLine(alone, tables)
 }

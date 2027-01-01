@@ -4,7 +4,7 @@
 package shell
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // phonePage is what a phone's browser gets at the web's address, in the sign-in's place: on a phone REDIX is the app, so the page names its
@@ -12,11 +12,11 @@ import (
 templ phonePage(p Page) {
 	<div class="signin">
 		<div id="phone.page">
-			<h1 id="phone.title">{ p.Words.Of(translations.PhoneTitle) }</h1>
-			<p id="phone.why" class="hint">{ p.Words.Of(translations.PhoneWhy) }</p>
+			<h1 id="phone.title">{ p.Words.Of(wordkey.PhoneTitle) }</h1>
+			<p id="phone.why" class="hint">{ p.Words.Of(wordkey.PhoneWhy) }</p>
 			@storesLine(p)
-			<a id="phone.webAnyway" class="quiet-button" href="/web-anyway">{ p.Words.Of(translations.PhoneWebAnyway) }</a>
-			<p id="phone.webAnyway.hint" class="hint">{ p.Words.Of(translations.PhoneWebAnywayHint) }</p>
+			<a id="phone.webAnyway" class="quiet-button" href="/web-anyway">{ p.Words.Of(wordkey.PhoneWebAnyway) }</a>
+			<p id="phone.webAnyway.hint" class="hint">{ p.Words.Of(wordkey.PhoneWebAnywayHint) }</p>
 			<div class="form-language">
 				@languageChoice(p)
 			</div>

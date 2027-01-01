@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -149,7 +149,7 @@ func categoryForm(p shell.Page, category structure.LineView, answer shell.Said) 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shell.NameField("category", p.Words.Of(translations.CategoriesCategoryName), category.Name).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shell.NameField("category", p.Words.Of(wordkey.CategoriesCategoryName), category.Name).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -171,7 +171,7 @@ func categoryForm(p shell.Page, category structure.LineView, answer shell.Said) 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shell.PopupActions(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, translations.CategoriesNew, translations.CategoriesSave)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shell.PopupActions(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, wordkey.CategoriesNew, wordkey.CategoriesSave)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -181,7 +181,7 @@ func categoryForm(p shell.Page, category structure.LineView, answer shell.Said) 
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = shell.Popup(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, translations.CategoriesNew, translations.CategoriesRename)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = shell.Popup(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, wordkey.CategoriesNew, wordkey.CategoriesRename)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -226,9 +226,9 @@ func sideOptions(p shell.Page, id string, chosen structure.Side, follows templ.A
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
-		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(p.Words.Of(translations.CategoriesSide))
+		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(p.Words.Of(wordkey.CategoriesSide))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure/structure_popup.templ`, Line: 53, Col: 90}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure/structure_popup.templ`, Line: 53, Col: 85}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
@@ -423,7 +423,7 @@ func itemForm(p shell.Page, shown structureShown, category structure.LineView, i
 				return templ_7745c5c3_Err
 			}
 			if itemAskings[asking].name {
-				templ_7745c5c3_Err = shell.NameField("item", p.Words.Of(translations.CategoriesItemName), item.Name).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = shell.NameField("item", p.Words.Of(wordkey.CategoriesItemName), item.Name).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -455,9 +455,9 @@ func itemForm(p shell.Page, shown structureShown, category structure.LineView, i
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var19 string
-				templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(p.Words.Of(translations.CategoriesMainCategory))
+				templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(p.Words.Of(wordkey.CategoriesMainCategory))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure/structure_popup.templ`, Line: 91, Col: 126}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure/structure_popup.templ`, Line: 91, Col: 121}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 				if templ_7745c5c3_Err != nil {
@@ -468,9 +468,9 @@ func itemForm(p shell.Page, shown structureShown, category structure.LineView, i
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var20 string
-				templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(p.Words.Of(translations.CategoriesStandsAlone))
+				templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(p.Words.Of(wordkey.CategoriesStandsAlone))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure/structure_popup.templ`, Line: 93, Col: 111}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure/structure_popup.templ`, Line: 93, Col: 106}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 				if templ_7745c5c3_Err != nil {

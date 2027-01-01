@@ -6,7 +6,7 @@ package shell
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // htmxConfig has htmx swap a refusal, answered 422 with its form, and keep its own styles out of the page (#161 S4); settle new content at once:
@@ -92,7 +92,7 @@ templ topBar(p Page) {
 	<header id="web.topBar" class="top">
 		<div id="web.brand" class="brand">
 			@logo()
-			<span id="web.appTitle">{ p.Words.Of(translations.AppTitle) }</span>
+			<span id="web.appTitle">{ p.Words.Of(wordkey.AppTitle) }</span>
 		</div>
 		if p.In {
 			@ProjectButton(p, false)
@@ -101,7 +101,7 @@ templ topBar(p Page) {
 			</div>
 			<div class="end">
 				<button id="web.notifications" class="quiet-button" type="button" hx-get="/tab/notifications" hx-target="[id='web.content']">
-					{ p.Words.Of(translations.NotificationsTitle) }
+					{ p.Words.Of(wordkey.NotificationsTitle) }
 					<span id="web.notifications.count" class="chip" hidden hx-get="/notifications/count" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></span>
 				</button>
 			</div>
@@ -116,7 +116,7 @@ templ ProjectButton(p Page, outOfBand bool) {
 		if p.InProject() {
 			{ p.Project.Name }
 		} else {
-			{ p.Words.Of(translations.ProjectsChoose) }
+			{ p.Words.Of(wordkey.ProjectsChoose) }
 		}
 		<span id="web.project.caret" class="caret" aria-hidden="true">▾</span>
 	</button>
@@ -137,13 +137,13 @@ templ RefusedTab(p Page, reason string) {
 // Its saves queue, the last one sent after the one on its way, so lines dragged quickly over a slow network keep the width they were left at.
 templ tabsRow(p Page) {
 	<div class="tabs-row">
-		<label id="web.unfold" class="unfold" for="web.view.sideMenu" data-tip={ p.shortcut(translations.WebShowMenu, "Alt+1") }>{ p.unfoldArrow() }</label>
+		<label id="web.unfold" class="unfold" for="web.view.sideMenu" data-tip={ p.shortcut(wordkey.WebShowMenu, "Alt+1") }>{ p.unfoldArrow() }</label>
 		@tabs(p, false)
-		<button id="web.view" class="view-button" type="button" popovertarget="web.viewMenu" aria-haspopup="menu" aria-label={ p.Words.Of(translations.WebView) }><span id="web.view.arrow" class="arrow" aria-hidden="true">{ Arrow }</span></button>
+		<button id="web.view" class="view-button" type="button" popovertarget="web.viewMenu" aria-haspopup="menu" aria-label={ p.Words.Of(wordkey.WebView) }><span id="web.view.arrow" class="arrow" aria-hidden="true">{ Arrow }</span></button>
 		<form id="web.viewMenu" class="view-menu" popover hx-post="/view" hx-trigger="change" hx-swap="none" hx-sync="this:queue last">
-			<label id="web.view.topBar.label"><input type="checkbox" id="web.view.topBar" name="top" checked?={ p.View.Top }/>{ p.Words.Of(translations.WebTopBar) }</label>
-			<label id="web.view.statusBar.label"><input type="checkbox" id="web.view.statusBar" name="status" checked?={ p.View.Status }/>{ p.Words.Of(translations.WebStatusBar) }</label>
-			<label id="web.view.sideMenu.label"><input type="checkbox" id="web.view.sideMenu" name="side" checked?={ p.View.Side }/>{ p.Words.Of(translations.WebSideMenu) }<kbd id="web.view.sideMenu.shortcut">Alt+1</kbd></label>
+			<label id="web.view.topBar.label"><input type="checkbox" id="web.view.topBar" name="top" checked?={ p.View.Top }/>{ p.Words.Of(wordkey.WebTopBar) }</label>
+			<label id="web.view.statusBar.label"><input type="checkbox" id="web.view.statusBar" name="status" checked?={ p.View.Status }/>{ p.Words.Of(wordkey.WebStatusBar) }</label>
+			<label id="web.view.sideMenu.label"><input type="checkbox" id="web.view.sideMenu" name="side" checked?={ p.View.Side }/>{ p.Words.Of(wordkey.WebSideMenu) }<kbd id="web.view.sideMenu.shortcut">Alt+1</kbd></label>
 			<input type="hidden" id="web.view.width" name="width" value={ strconv.Itoa(p.View.Width) }/>
 			<input type="hidden" id="web.view.detailsWidth" name="details" value={ strconv.Itoa(p.View.DetailsWidth) }/>
 		</form>
@@ -156,7 +156,7 @@ templ tabs(p Page, outOfBand bool) {
 		for _, item := range p.openTabs() {
 			<div id={ "web.tab." + item.name } class="tab" role="tab" aria-selected={ strconv.FormatBool(item.name == p.View.Active) }>
 				<button id={ "web.tab." + item.name + ".title" } class="tab-title" type="button" hx-get={ "/tab/" + item.name } hx-target="[id='web.content']">{ p.tabTitle(item) }</button>
-				<button id={ "web.tab." + item.name + ".close" } class="close" type="button" hx-delete={ "/tab/" + item.name } hx-target="[id='web.content']" aria-label={ p.Words.Of(translations.WebClose) } { p.closeTip(item.name)... }>✕</button>
+				<button id={ "web.tab." + item.name + ".close" } class="close" type="button" hx-delete={ "/tab/" + item.name } hx-target="[id='web.content']" aria-label={ p.Words.Of(wordkey.WebClose) } { p.closeTip(item.name)... }>✕</button>
 			</div>
 		}
 	</div>
@@ -199,20 +199,20 @@ templ statusBar(p Page) {
 	<footer id="web.statusBar" class="status">
 		<span id="web.host" class="host"><span id="web.host.dot" class="dot" aria-hidden="true"></span>{ p.host }</span>
 		if p.In {
-			<span id="web.failure" class="refusal failure" role="alert" hidden data-forbidden={ p.Words.Of(translations.WebForbidden) } data-not-found={ p.Words.Of(translations.WebNotFound) } data-failed={ p.Words.Of(translations.WebFailed) } data-no-connection={ p.Words.Of(translations.SignInNoConnection) }></span>
+			<span id="web.failure" class="refusal failure" role="alert" hidden data-forbidden={ p.Words.Of(wordkey.WebForbidden) } data-not-found={ p.Words.Of(wordkey.WebNotFound) } data-failed={ p.Words.Of(wordkey.WebFailed) } data-no-connection={ p.Words.Of(wordkey.SignInNoConnection) }></span>
 		}
-		<span id="appVersion.line" class="version">{ p.Words.Of(translations.AppVersion) + " " + Version }<bdi>{ build }</bdi></span>
+		<span id="appVersion.line" class="version">{ p.Words.Of(wordkey.AppVersion) + " " + Version }<bdi>{ build }</bdi></span>
 		if p.In {
 			<button id="web.account" class="account" type="button" popovertarget="web.accountMenu" aria-haspopup="menu">
-				<span id="web.account.name">{ p.Words.Of(translations.WebMyAccount) }</span>
+				<span id="web.account.name">{ p.Words.Of(wordkey.WebMyAccount) }</span>
 				<span id="web.account.arrow" class="arrow" aria-hidden="true">{ Arrow }</span>
 			</button>
 			<div id="web.accountMenu" class="menu-pop account-menu" popover hx-on:click="if (event.target.closest('[hx-get]')) this.hidePopover()">
 				@AccountWho(p, false)
 				@settingsMenu(p)
-				<button id="web.myHistory" class="choice" type="button" hx-get="/tab/myHistory" hx-target="[id='web.content']">{ p.Words.Of(translations.HistoryMyTitle) }</button>
+				<button id="web.myHistory" class="choice" type="button" hx-get="/tab/myHistory" hx-target="[id='web.content']">{ p.Words.Of(wordkey.HistoryMyTitle) }</button>
 				<hr class="menu-line"/>
-				<button id="myAccount.signOut" class="choice sign-out" type="button" hx-post="/sign-out" hx-target="[id='web.shell']" hx-swap="outerHTML">{ p.Words.Of(translations.MyAccountSignOut) }</button>
+				<button id="myAccount.signOut" class="choice sign-out" type="button" hx-post="/sign-out" hx-target="[id='web.shell']" hx-swap="outerHTML">{ p.Words.Of(wordkey.MyAccountSignOut) }</button>
 			</div>
 		}
 	</footer>
@@ -220,7 +220,7 @@ templ statusBar(p Page) {
 
 // emptyContent is the content area before a tab is open.
 templ emptyContent(p Page) {
-	<p id="web.pickFromMenu" class="empty">{ p.Words.Of(translations.WebPickFromMenu) }</p>
+	<p id="web.pickFromMenu" class="empty">{ p.Words.Of(wordkey.WebPickFromMenu) }</p>
 }
 
 // AccountWho is who is signed in: their name, and the email they are found by unless it stands for the name (redix-api #190 R13, D12).
@@ -241,8 +241,8 @@ templ FormMessage(p Page, id, message string) {
 
 // languageChoice is the two languages, the one in use marked; choosing one draws the page again in it (#161 S6).
 templ languageChoice(p Page) {
-	<nav id="web.language" class="language" aria-label={ p.Words.Of(translations.MyAccountLanguage) }>
-		<a id="myAccount.arabic" href="/language/ar" lang="ar" aria-current={ strconv.FormatBool(p.Language == "ar") }>{ p.Words.Of(translations.MyAccountArabic) }</a>
-		<a id="myAccount.english" href="/language/en" lang="en" aria-current={ strconv.FormatBool(p.Language == "en") }>{ p.Words.Of(translations.MyAccountEnglish) }</a>
+	<nav id="web.language" class="language" aria-label={ p.Words.Of(wordkey.MyAccountLanguage) }>
+		<a id="myAccount.arabic" href="/language/ar" lang="ar" aria-current={ strconv.FormatBool(p.Language == "ar") }>{ p.Words.Of(wordkey.MyAccountArabic) }</a>
+		<a id="myAccount.english" href="/language/en" lang="en" aria-current={ strconv.FormatBool(p.Language == "en") }>{ p.Words.Of(wordkey.MyAccountEnglish) }</a>
 	</nav>
 }

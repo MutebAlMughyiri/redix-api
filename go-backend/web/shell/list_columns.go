@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // listColumn is a column a person may show or hide in a list: its key in the list's cells and the word of its head.
@@ -17,8 +17,8 @@ type listColumn struct{ Key, Word string }
 // ListColumns are each list's columns a person chooses among with «الأعمدة» (the owner, 24 Nov 2026), its first column, which names the row,
 // always shown.
 var ListColumns = map[string][]listColumn{
-	"entries": {{"date", translations.ExpensesDate}, {"enteredAt", translations.EntriesEnteredAt}, {"item", translations.ContractsItem}, {"supplier", translations.ExpensesSupplier},
-		{"status", translations.EntriesStatus}, {"amount", translations.ExpensesAmount}},
+	"entries": {{"date", wordkey.ExpensesDate}, {"enteredAt", wordkey.EntriesEnteredAt}, {"item", wordkey.ContractsItem}, {"supplier", wordkey.ExpensesSupplier},
+		{"status", wordkey.EntriesStatus}, {"amount", wordkey.ExpensesAmount}},
 }
 
 // Shows says whether the list's column key is shown: every column but those the person hid.

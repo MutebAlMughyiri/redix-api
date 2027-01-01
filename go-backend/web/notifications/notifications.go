@@ -113,7 +113,7 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 func (s site) notificationLink(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Page(r)
 	if err == nil {
-		p, err = s.ShellFor(w, r, p)
+		p, err = s.ForSession(w, r, p)
 	}
 	if err != nil {
 		shell.Failed(w, r, err)

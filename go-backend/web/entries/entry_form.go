@@ -28,7 +28,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -37,7 +37,7 @@ import (
 // save said.
 type entryForm struct {
 	editing   entries.Row
-	scope     EntryScope
+	scope     Scope
 	tables    []entries.OfferedLine
 	item      entries.OfferedItem
 	table     entries.OfferedTable
@@ -60,11 +60,11 @@ type entryForm struct {
 func (f entryForm) title() string {
 	switch {
 	case f.editing.ID == uuid.Nil:
-		return translations.EntriesNew
+		return wordkey.EntriesNew
 	case f.editing.Status == ledger.Rejected:
-		return translations.EntriesFix
+		return wordkey.EntriesFix
 	}
-	return translations.EntriesEdit
+	return wordkey.EntriesEdit
 }
 
 // tab is the tab the form lives in, which draws it again as it changes: Add entry's, or Change's.
@@ -268,11 +268,11 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 func (f entryForm) whatIsWrong() string {
 	if typed := strings.TrimSpace(f.typed.Get("amount")); typed != "" {
 		if _, isNumber := shell.TypedIn(typed); !isNumber {
-			return translations.ExpensesInvalidAmount
+			return wordkey.ExpensesInvalidAmount
 		}
 	}
 	if f.usesAny && len(f.accounts) == 0 {
-		return translations.ExpensesAccountNotOffered
+		return wordkey.ExpensesAccountNotOffered
 	}
 	return ""
 }

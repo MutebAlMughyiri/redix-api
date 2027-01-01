@@ -22,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // attachmentWord is what a file's cell says when the entry carries one, as the approved workbook writes it.
@@ -170,8 +171,8 @@ func registersOf(c changes.Change, words translations.Book) (registers, error) {
 		PaymentMethod: int64(structure.PaymentMethod)})
 	says := words.In("ar")
 	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
-	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[translations.ContractorPaymentsInside], says[translations.ContractorPaymentsOutside]},
-		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[translations.ToggleOn]}
+	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[wordkey.ContractorPaymentsInside], says[wordkey.ContractorPaymentsOutside]},
+		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[wordkey.ToggleOn]}
 	for _, row := range names {
 		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}

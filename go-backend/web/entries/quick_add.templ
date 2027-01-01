@@ -5,7 +5,7 @@ package entries
 
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -17,23 +17,23 @@ import (
 // add.
 templ quickAddSupplier(p shell.Page, tab, name, vatNumber, refusal string) {
 	<fieldset id="addEntry.quickAdd" class="quick-add">
-		<legend id="addEntry.quickAdd.label">{ p.Words.Of(translations.SuppliersQuickAdd) }</legend>
+		<legend id="addEntry.quickAdd.label">{ p.Words.Of(wordkey.SuppliersQuickAdd) }</legend>
 		<input type="hidden" name="quickAdd" value="1"/>
 		<div class="field">
-			<label id="addEntry.quickAddName.label" for="addEntry.quickAddName">{ p.Words.Of(translations.SuppliersName) }</label>
+			<label id="addEntry.quickAddName.label" for="addEntry.quickAddName">{ p.Words.Of(wordkey.SuppliersName) }</label>
 			<input id="addEntry.quickAddName" form="addEntry.quickAddForm" type="text" name="quickAddName" value={ name } autofocus/>
 		</div>
 		<div class="field">
-			<label id="addEntry.quickAddVatNumber.label" for="addEntry.quickAddVatNumber">{ p.Words.Of(translations.SuppliersVatNumber) }</label>
+			<label id="addEntry.quickAddVatNumber.label" for="addEntry.quickAddVatNumber">{ p.Words.Of(wordkey.SuppliersVatNumber) }</label>
 			<input id="addEntry.quickAddVatNumber" form="addEntry.quickAddForm" type="text" inputmode="numeric" name="quickAddVatNumber" value={ vatNumber }/>
 		</div>
 		@shell.RefusalLine(p, "addEntry.quickAddRefusal", refusal)
 		if !p.May(access.ApproveSuppliers) {
-			<small id="addEntry.quickAddPendingHint" class="hint">{ p.Words.Of(translations.SuppliersPendingHint) }</small>
+			<small id="addEntry.quickAddPendingHint" class="hint">{ p.Words.Of(wordkey.SuppliersPendingHint) }</small>
 		}
 		<div class="form-actions">
-			<button id="addEntry.quickAddCancel" class="quiet-button" type="button" hx-get={ tab } hx-include="[id='addEntry.form']" hx-vals='{"quickAdd":""}' hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML">{ p.Words.Of(translations.CommonCancel) }</button>
-			<button id="addEntry.quickAddSave" class="primary small" type="submit" form="addEntry.quickAddForm">{ p.Words.Of(translations.SuppliersAddAndPick) }</button>
+			<button id="addEntry.quickAddCancel" class="quiet-button" type="button" hx-get={ tab } hx-include="[id='addEntry.form']" hx-vals='{"quickAdd":""}' hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML">{ p.Words.Of(wordkey.CommonCancel) }</button>
+			<button id="addEntry.quickAddSave" class="primary small" type="submit" form="addEntry.quickAddForm">{ p.Words.Of(wordkey.SuppliersAddAndPick) }</button>
 		</div>
 	</fieldset>
 }

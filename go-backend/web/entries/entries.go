@@ -19,12 +19,12 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 // entryStatuses are the statuses the list's filters offer, each by ledger's own name for it, as the app's chips name them (redix-app #104); the
-// kinds it offers are shell.EntryKinds, with their words.
+// kinds it offers are the ledger's before a payout, each by its own word.
 var entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
 
 // entriesTab is the project's entries as the app lists them (UC-028, redix-api #166): searched and filtered by the query, as the app's list asks
@@ -72,10 +72,10 @@ func (s site) entriesCount(w http.ResponseWriter, r *http.Request, p shell.Page)
 
 // kindFilter is Entries' kind filter as the approved design draws it (redix-api #183): the kinds by their names, each chosen when query holds it.
 func kindFilter(p shell.Page, query url.Values) shell.Filter {
-	kinds := shell.Filter{Id: "entries.kindChoice", Label: translations.EntriesKind, Several: true}
-	for kind, word := range shell.EntryKinds[:ledger.Distribution] {
-		name := ledger.Kind(kind).Name()
-		kinds.Choices = append(kinds.Choices, shell.FilterChoice{Id: "entries.kind." + name, Name: "kinds", Value: name, Word: p.Words.Of(word),
+	kinds := shell.Filter{Id: "entries.kindChoice", Label: wordkey.EntriesKind, Several: true}
+	for kind := range ledger.Distribution {
+		name := kind.Name()
+		kinds.Choices = append(kinds.Choices, shell.FilterChoice{Id: "entries.kind." + name, Name: "kinds", Value: name, Word: p.Words.Of(kind.Word()),
 			Chosen: slices.Contains(query["kinds"], name)})
 	}
 	return kinds
@@ -83,7 +83,7 @@ func kindFilter(p shell.Page, query url.Values) shell.Filter {
 
 // statusFilter is Entries' status filter as the approved design draws it (redix-api #183): the statuses, each chosen when query holds it.
 func statusFilter(p shell.Page, query url.Values) shell.Filter {
-	statuses := shell.Filter{Id: "entries.statusChoice", Label: translations.EntriesStatus, Several: true}
+	statuses := shell.Filter{Id: "entries.statusChoice", Label: wordkey.EntriesStatus, Several: true}
 	for _, status := range entryStatuses {
 		name := status.Name()
 		statuses.Choices = append(statuses.Choices, shell.FilterChoice{Id: "entries.status." + name, Name: "statuses", Value: name, Word: p.Words.Of(status.Word()),
@@ -149,7 +149,7 @@ func (s site) entryAction(action panelAction) func(http.ResponseWriter, *http.Re
 		if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 			shown, err = shell.Said{Refusal: refusalWord(refused, action.refusals)}, nil
 		}
-		if shown.Refusal == translations.ApprovalsReasonRequired {
+		if shown.Refusal == wordkey.ApprovalsReasonRequired {
 			shown.Asking = action.path
 		}
 		if err != nil {
@@ -208,14 +208,14 @@ var panelActions = []panelAction{
 	{"approve", access.ApproveEntries, approveEntry, "", "entries"},
 	{"send", access.SendEntries, func(c changes.Change, _ *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
 		return entries.Submit(c, caller, entryID)
-	}, translations.ExpensesSent, "entries"},
+	}, wordkey.ExpensesSent, "entries"},
 	{"reject", access.RejectEntries, func(c changes.Change, r *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
 		return entries.Reject(c, caller, entryID, rejectionReason(r))
 	}, "", "approvals"},
 	{"describe", access.DescribeEntries, func(c changes.Change, r *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
 		return entries.Describe(c, caller, entryID, r.FormValue("description"))
 	}, "", "expenses"},
-	{"remove", access.ReadProject, removeEntry, translations.SwipeRemoved, "entries"},
+	{"remove", access.ReadProject, removeEntry, wordkey.SwipeRemoved, "entries"},
 	{"restore", access.RestoreEntries, func(c changes.Change, _ *http.Request, caller access.Caller, entryID uuid.UUID, _ *shell.Said) error {
 		return entries.Restore(c, caller, entryID)
 	}, "", "entries"},
@@ -226,9 +226,9 @@ var panelActions = []panelAction{
 func refusalWord(refused changes.Refusal, words string) string {
 	switch {
 	case refused.Status == http.StatusNotFound:
-		return translations.ApprovalsUnknownEntry
+		return wordkey.ApprovalsUnknownEntry
 	case refused.Code == "":
-		return translations.EntriesNotYours
+		return wordkey.EntriesNotYours
 	default:
 		return shell.RefusalKey(words, refused.Code)
 	}

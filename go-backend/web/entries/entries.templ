@@ -10,7 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -18,7 +18,7 @@ import (
 // each change asking the list again; the entries a page at a time, the next loading as the person scrolls (redix-api #235 R5). Add entry opens the Add entry tab, gray with its reason while the caller may not record (redix-api #208 D16).
 templ entriesList(p shell.Page, query url.Values, rows []entries.Row, next shell.NextMark) {
 	<div class="view-head">
-		<h2 id="entries.title">{ p.Words.Of(translations.EntriesTitle) }</h2>
+		<h2 id="entries.title">{ p.Words.Of(wordkey.EntriesTitle) }</h2>
 		<span id="entries.actions" class="head-actions">
 			@shell.SearchToggle(p, "entries.searchToggle", "/tab/entries")
 			@shell.ColumnChooser(p, "entries")
@@ -28,30 +28,30 @@ templ entriesList(p shell.Page, query url.Values, rows []entries.Row, next shell
 	if p.Searching {
 		<form id="entries.filters" class="filters" hx-get="/tab/entries" hx-target="[id='web.content']" hx-trigger={ shell.FiltersTrigger }>
 			<input id="entries.searchOn" type="hidden" name="search" value="on"/>
-			<input id="entries.search" class="search" autofocus?={ p.SearchOpened } type="search" name="text" placeholder={ p.Words.Of(translations.EntriesSearchHint) } aria-label={ p.Words.Of(translations.EntriesSearchHint) } value={ query.Get("text") }/>
+			<input id="entries.search" class="search" autofocus?={ p.SearchOpened } type="search" name="text" placeholder={ p.Words.Of(wordkey.EntriesSearchHint) } aria-label={ p.Words.Of(wordkey.EntriesSearchHint) } value={ query.Get("text") }/>
 			@shell.FilterPanel(p, "entries.filter", shell.Active(kindFilter(p, query).On(p), statusFilter(p, query).On(p), shell.PeriodSummary(p, query.Get("from"), query.Get("to")) != "", query.Get("mine") == "true", query.Get("number") != "")) {
 				@shell.FilterGroup(p, kindFilter(p, query))
 				@shell.FilterGroup(p, statusFilter(p, query))
 				<details id="entries.period" class="filter-group">
-					@shell.FilterSummary(p, "entries.period", translations.EntriesPeriod, shell.PeriodSummary(p, query.Get("from"), query.Get("to")))
+					@shell.FilterSummary(p, "entries.period", wordkey.EntriesPeriod, shell.PeriodSummary(p, query.Get("from"), query.Get("to")))
 					<div id="entries.period.list" class="filter-choices">
-						<label id="entries.from.label" class="date-choice">{ p.Words.Of(translations.FiltersFrom) }<input id="entries.from" type="date" name="from" value={ query.Get("from") }/></label>
-						<label id="entries.to.label" class="date-choice">{ p.Words.Of(translations.FiltersTo) }<input id="entries.to" type="date" name="to" value={ query.Get("to") }/></label>
+						<label id="entries.from.label" class="date-choice">{ p.Words.Of(wordkey.FiltersFrom) }<input id="entries.from" type="date" name="from" value={ query.Get("from") }/></label>
+						<label id="entries.to.label" class="date-choice">{ p.Words.Of(wordkey.FiltersTo) }<input id="entries.to" type="date" name="to" value={ query.Get("to") }/></label>
 					</div>
 				</details>
 				<div class="filter-foot">
-					<label id="entries.mine" class="filter-button toggle-filter"><input id="entries.mine.input" type="checkbox" name="mine" value="true" checked?={ query.Get("mine") == "true" }/>{ p.Words.Of(translations.EntriesMine) }</label>
-					<input id="entries.number" class="number" type="number" name="number" min="1" placeholder={ p.Words.Of(translations.EntriesNumber) } aria-label={ p.Words.Of(translations.EntriesNumber) } value={ query.Get("number") }/>
+					<label id="entries.mine" class="filter-button toggle-filter"><input id="entries.mine.input" type="checkbox" name="mine" value="true" checked?={ query.Get("mine") == "true" }/>{ p.Words.Of(wordkey.EntriesMine) }</label>
+					<input id="entries.number" class="number" type="number" name="number" min="1" placeholder={ p.Words.Of(wordkey.EntriesNumber) } aria-label={ p.Words.Of(wordkey.EntriesNumber) } value={ query.Get("number") }/>
 				</div>
 				<p id="entries.count" class="hint filter-count" hx-get={ "/entries-count?" + query.Encode() } hx-trigger="load" hx-target="this"></p>
 			}
 			if narrows(query) {
-				<a id="entries.clear" class="clear-all" href="#" hx-get="/tab/entries?search=on" hx-target="[id='web.content']">{ p.Words.Of(translations.EntriesClearFilters) }</a>
+				<a id="entries.clear" class="clear-all" href="#" hx-get="/tab/entries?search=on" hx-target="[id='web.content']">{ p.Words.Of(wordkey.EntriesClearFilters) }</a>
 			}
 		</form>
 	}
 	if len(rows) == 0 {
-		<p id="entries.empty" class="empty">{ p.Words.Of(translations.EntriesEmpty) }</p>
+		<p id="entries.empty" class="empty">{ p.Words.Of(wordkey.EntriesEmpty) }</p>
 	} else {
 		@entryRows(p, rows)
 	}
@@ -79,7 +79,7 @@ templ rowBeside(p shell.Page, row entries.Row) {
 
 // entriesCountLine is the count under Entries' filters: «عدد القيود: 12 من 48» (findings row 337).
 templ entriesCountLine(p shell.Page, counted entries.Count) {
-	{ p.Words.Of(translations.EntriesCountOf, strconv.Itoa(counted.Shown), strconv.Itoa(counted.Seen)) }
+	{ p.Words.Of(wordkey.EntriesCountOf, strconv.Itoa(counted.Shown), strconv.Itoa(counted.Seen)) }
 }
 
 // entryRows are entries as the app's lists show them: number, date, the table, the supplier, the status and the amount; a click or
@@ -89,7 +89,7 @@ templ entryRows(p shell.Page, rows []entries.Row) {
 		<table id="entries.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
 			<thead>
 				<tr>
-					<th id="entries.head.number">{ p.Words.Of(translations.EntriesNumber) }</th>
+					<th id="entries.head.number">{ p.Words.Of(wordkey.EntriesNumber) }</th>
 					for _, column := range shell.ListColumns["entries"] {
 						if p.View.Shows("entries", column.Key) {
 							<th id={ "entries.head." + column.Key } class={ templ.KV("amount", column.Key == "amount") }>{ p.Words.Of(column.Word) }</th>
