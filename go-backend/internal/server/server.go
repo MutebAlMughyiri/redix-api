@@ -157,7 +157,7 @@ func mapBusiness(router *web.Router, gate *access.Gate, book *access.Book, links
 	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst, words)
 	projectfile.Map(router, gate, database, importer, words)
 	archive.Map(router, gate, database, now)
-	sync.Map(router, gate)
+	sync.Map(router, gate, database)
 }
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a

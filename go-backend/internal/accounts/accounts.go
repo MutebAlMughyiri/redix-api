@@ -44,27 +44,63 @@ func Offered(isActive bool, custodian, actor uuid.UUID, chargesAny bool, offerin
 // ListOf is projectID's accounts as list answers them, for caller: the rule both doors call, the app's routes and the web's home, which shows
 // the ones caller holds (redix-api #165, #80 D7). The error is the database's.
 func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, offering Offering) ([]View, error) {
+	listed, err := listingOf(ctx, read, projectID, caller)
+	if err != nil {
+		return nil, err
+	}
+	return listed.views(offering), nil
+}
+
+// Lists are caller's three lists of projectID's accounts by the address Map answers each at, cut from one read of the accounts and their
+// balances, which the sync holds together (UC-030, redix-api #240): every account only for whoever may see them, as that route asks
+// (SeeAccounts), and those an expense or revenue may name for whoever reads the project. The error is the database's.
+func Lists(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) (map[string][]View, error) {
+	listed, err := listingOf(ctx, read, projectID, caller)
+	if err != nil {
+		return nil, err
+	}
+	lists := map[string][]View{"/accounts/offered": listed.views(ForExpense), "/accounts/offered/revenue": listed.views(ForRevenue)}
+	if caller.Access.Holds(projectID, access.SeeAccounts) {
+		lists["/accounts"] = listed.views(EveryAccount)
+	}
+	return lists, nil
+}
+
+// listing is a project's accounts as one caller sees them, read once: each account, its balance and whether anything names it, from which
+// each Offering's list is cut.
+type listing struct {
+	accounts   []store.AccountsOfRow
+	balances   map[uuid.UUID]fixed.Number
+	used       []uuid.UUID
+	caller     access.Caller
+	chargesAny bool
+}
+
+// listingOf is projectID's accounts as caller sees them. The error is the database's.
+func listingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) (listing, error) {
 	accounts, err := read.AccountsOf(ctx, projectID)
 	balances, balancesErr := Balances(ctx, read, projectID, caller.Access.Unseen(projectID))
 	used, usedErr := read.AccountsUsed(ctx, projectID)
-	if err := errors.Join(err, balancesErr, usedErr); err != nil {
-		return nil, err
-	}
-	chargesAny := caller.Access.Holds(projectID, access.ChargeAnyAccount)
+	listed := listing{accounts: accounts, balances: balances, used: used, caller: caller, chargesAny: caller.Access.Holds(projectID, access.ChargeAnyAccount)}
+	return listed, errors.Join(err, balancesErr, usedErr)
+}
+
+// views is the accounts of l that offering holds, as the lists show them.
+func (l listing) views(offering Offering) []View {
 	var views []View
-	for _, account := range accounts {
-		mine := account.CustodianID == caller.UserID && account.CustodianID != uuid.Nil
-		if offering != EveryAccount && !Offered(account.IsActive, account.CustodianID, caller.UserID, chargesAny, offering) {
+	for _, account := range l.accounts {
+		mine := account.CustodianID == l.caller.UserID && account.CustodianID != uuid.Nil
+		if offering != EveryAccount && !Offered(account.IsActive, account.CustodianID, l.caller.UserID, l.chargesAny, offering) {
 			continue
 		}
-		view := View{ID: account.ID, Type: AccountType(account.Type), Name: account.Name, Balance: balances[account.ID],
-			CustodianName: account.CustodianName, IsMine: mine, IsActive: account.IsActive, IsUsed: slices.Contains(used, account.ID)}
+		view := View{ID: account.ID, Type: AccountType(account.Type), Name: account.Name, Balance: l.balances[account.ID],
+			CustodianName: account.CustodianName, IsMine: mine, IsActive: account.IsActive, IsUsed: slices.Contains(l.used, account.ID)}
 		if account.CustodianID != uuid.Nil {
 			view.CustodianID = account.CustodianID.String()
 		}
 		views = append(views, view)
 	}
-	return views, nil
+	return views
 }
 
 // refusalOf is why an account named name, of its type, held by custodianID, cannot be kept in c's project: invalidName,

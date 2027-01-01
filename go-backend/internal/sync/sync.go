@@ -24,6 +24,15 @@ type syncView struct {
 // paged are the sync's lists their routes answer a page at a time, which it reads page after page, so it holds them whole (redix-api #235 D1).
 var paged = map[string]bool{"/suppliers": true, "/contracts": true}
 
+// listAt is what routes answers the caller at project's address, and its status: a list its route answers a page at a time read page after
+// page (whole), any other in one read, each read once (findings row 786).
+func listAt(routes http.Handler, r *http.Request, project, address string, most int) (json.RawMessage, int) {
+	if paged[address] {
+		return whole(routes, r, project+address, most)
+	}
+	return read(routes, r, project+address)
+}
+
 // whole is every row routes answers the caller at address, a list read a page at a time: page after page of most rows, each after the
 // last row of the one before, until one comes back short (redix-api #235 D1); the status of the first that is not 200.
 func whole(routes http.Handler, r *http.Request, address string, most int) (json.RawMessage, int) {

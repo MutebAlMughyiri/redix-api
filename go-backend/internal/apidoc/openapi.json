@@ -13446,7 +13446,7 @@
     },
     "/projects/{projectId}/sync": {
       "get": {
-        "description": "Answers a stamp, and every list changed since the stamp sent, each under the path it is read at.\n\nAccess: needs the ReadProject permission.",
+        "description": "Answers a stamp, and every list changed since the stamp sent, each under the path it is read at.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount, SeeAccounts.",
         "parameters": [
           {
             "in": "path",
