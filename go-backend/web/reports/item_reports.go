@@ -45,7 +45,7 @@ type itemReports struct {
 	categories []reports.CategoryTotal
 	total      fixed.Number
 	text       string
-	addEntry   entries.EntryButton
+	addEntry   entries.Button
 }
 
 // itemCount is how many items the side's categories hold.
@@ -70,7 +70,7 @@ func (s site) itemReportsIn(side reportSide, r *http.Request, p shell.Page) (tem
 	shown := itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}
 	if err == nil {
 		c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.Project.ID, Access: p.Caller.Access, Language: p.Caller.Language}
-		shown.addEntry, err = entries.AddEntryOn(p, c, entries.EntryScope{Sides: []structure.Side{side.side}})
+		shown.addEntry, err = entries.AddEntryOn(p, c, entries.Scope{Sides: []structure.Side{side.side}})
 	}
 	return itemReportsPage(p, shown), err
 }

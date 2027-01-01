@@ -2846,7 +2846,7 @@ func contractFigures(p shell.Page, form entryForm) templ.Component {
 }
 
 // AddEntryButton is an «إضافة قيد», one look wherever it stands (redix-api #228 R9): the home's, Entries' and every report page's.
-func AddEntryButton(p shell.Page, id string, button EntryButton) templ.Component {
+func AddEntryButton(p shell.Page, id string, button Button) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

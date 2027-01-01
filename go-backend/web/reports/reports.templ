@@ -183,7 +183,7 @@ templ periodicReportPage(p shell.Page, shown periodicReportShown) {
 			<div class="view-head">
 				<h2 id="periodicReport.title">{ shell.PartsLine(p.Words.Of(translations.ReportsReportNumber)+" "+strconv.FormatInt(shown.report.Number, 10), shell.DayText(shown.report.IssuedAt, shown.location)) }</h2>
 				<span id="periodicReport.actions" class="head-actions">
-					@ReportFiles(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "")
+					@Files(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "")
 				</span>
 			</div>
 			<div id="periodicReport.sections" class="report-sections">
@@ -202,10 +202,10 @@ templ periodicReportPage(p shell.Page, shown periodicReportShown) {
 	}
 }
 
-// ReportFiles are a report's PDF and Excel for whoever sees the report and downloads reports, the browser saving or opening each as it does any
+// Files are a report's PDF and Excel for whoever sees the report and downloads reports, the browser saving or opening each as it does any
 // file (#171 D1); gray with their reason for anyone else, as the app's file buttons: unseen, why the report itself is refused, first (findings
 // row 527). Each format's file is under the report's address.
-templ ReportFiles(p shell.Page, idPrefix, address, unseen string) {
+templ Files(p shell.Page, idPrefix, address, unseen string) {
 	for _, format := range reports.Formats {
 		@shell.FileLink(idPrefix+"."+format.Name(), p.ProjectAddress(address+"/"+format.Path()), p.Words.Of(format.Word()), cmp.Or(unseen, p.Lacking(access.DownloadReports)))
 	}

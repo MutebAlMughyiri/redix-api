@@ -33,7 +33,7 @@ type itemReportShown struct {
 	found    bool
 	query    url.Values
 	text     string
-	addEntry entries.EntryButton
+	addEntry entries.Button
 }
 
 // holdsOneTable says whether the item holds one table, which is then the item itself: the page shows it at once, with no list of one row before
@@ -58,8 +58,8 @@ func (shown itemReportShown) table() (reports.TableReport, bool) {
 
 // scope is the tables the page's «إضافة قيد» keeps Add entry to: the one it shows alone, or every one of its item's, one holding nothing yet
 // included, which the report leaves out (redix-api #228).
-func (shown itemReportShown) scope() entries.EntryScope {
-	scope := entries.EntryScope{Sides: []structure.Side{shown.report.Side}, Item: shown.report.ItemID}
+func (shown itemReportShown) scope() entries.Scope {
+	scope := entries.Scope{Sides: []structure.Side{shown.report.Side}, Item: shown.report.ItemID}
 	if table, one := shown.table(); one {
 		scope.Table = table.ID
 	}

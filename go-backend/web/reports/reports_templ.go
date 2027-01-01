@@ -1340,7 +1340,7 @@ func periodicReportPage(p shell.Page, shown periodicReportShown) templ.Component
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = ReportFiles(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = Files(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1540,10 +1540,10 @@ func periodicReportPage(p shell.Page, shown periodicReportShown) templ.Component
 	})
 }
 
-// ReportFiles are a report's PDF and Excel for whoever sees the report and downloads reports, the browser saving or opening each as it does any
+// Files are a report's PDF and Excel for whoever sees the report and downloads reports, the browser saving or opening each as it does any
 // file (#171 D1); gray with their reason for anyone else, as the app's file buttons: unseen, why the report itself is refused, first (findings
 // row 527). Each format's file is under the report's address.
-func ReportFiles(p shell.Page, idPrefix, address, unseen string) templ.Component {
+func Files(p shell.Page, idPrefix, address, unseen string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

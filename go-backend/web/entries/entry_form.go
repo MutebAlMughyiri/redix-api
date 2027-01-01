@@ -37,7 +37,7 @@ import (
 // save said.
 type entryForm struct {
 	editing   entries.Row
-	scope     EntryScope
+	scope     Scope
 	tables    []entries.OfferedLine
 	item      entries.OfferedItem
 	table     entries.OfferedTable

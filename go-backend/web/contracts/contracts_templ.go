@@ -951,7 +951,7 @@ func contractPanel(p shell.Page, contract contracts.View, refusal string) templ.
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = reports.ReportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.Lacking(access.SeeContractReports)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = reports.Files(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.Lacking(access.SeeContractReports)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

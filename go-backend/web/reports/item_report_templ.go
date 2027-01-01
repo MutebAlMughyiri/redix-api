@@ -1253,7 +1253,7 @@ func reportHead(p shell.Page, shown itemReportShown, title string) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ReportFiles(p, "itemReport.file", shown.fileAddress(), "").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Files(p, "itemReport.file", shown.fileAddress(), "").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

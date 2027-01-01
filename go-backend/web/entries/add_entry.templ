@@ -290,6 +290,6 @@ templ contractFigures(p shell.Page, form entryForm) {
 }
 
 // AddEntryButton is an «إضافة قيد», one look wherever it stands (redix-api #228 R9): the home's, Entries' and every report page's.
-templ AddEntryButton(p shell.Page, id string, button EntryButton) {
+templ AddEntryButton(p shell.Page, id string, button Button) {
 	<button id={ id } class="primary small" type="button" { shell.Gray(button.refusal)... } hx-get={ button.address } hx-target="[id='web.content']">{ p.Words.Of(translations.EntriesNew) }</button>
 }

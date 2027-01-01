@@ -117,7 +117,7 @@ templ contractPanel(p shell.Page, contract contracts.View, refusal string) {
 			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
 			hx-target="[id='web.content']"
 		>{ p.Words.Of(translations.ReportsTitle) }</button>
-		@reports.ReportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.Lacking(access.SeeContractReports))
+		@reports.Files(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.Lacking(access.SeeContractReports))
 	}
 	<dl class="facts">
 		<dt id="contract.item.label">{ p.Words.Of(translations.ContractsItem) }</dt>

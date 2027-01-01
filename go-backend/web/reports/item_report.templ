@@ -160,7 +160,7 @@ templ reportHead(p shell.Page, shown itemReportShown, title string) {
 		<span id="itemReport.actions" class="head-actions">
 			@entries.AddEntryButton(p, "itemReport.addEntry", shown.addEntry)
 			@shell.SearchToggle(p, "itemReport.searchToggle", "/tab/itemReport?"+shown.recordQuery())
-			@ReportFiles(p, "itemReport.file", shown.fileAddress(), "")
+			@Files(p, "itemReport.file", shown.fileAddress(), "")
 		</span>
 	</div>
 }
