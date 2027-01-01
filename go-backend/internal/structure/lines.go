@@ -64,14 +64,15 @@ type Line struct {
 	Items       []Item
 }
 
-// ItemsOf reads every item of projectID, disabled ones included, in their order, each built-in one named in language (namedIn). The error is the
-// database's.
+// ItemsOf reads every item of projectID, disabled ones included, in their order, each built-in one named in language (namedIn), its tables with
+// the ticks of their columns and not the columns themselves (redix-api #240 Q2). The error is the database's.
 func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, language string) ([]Item, error) {
 	rows, err := read.ItemsOf(ctx, projectID)
 	inCategories, inCategoriesErr := read.ItemCategoriesOf(ctx, projectID)
 	tables, tablesErr := read.TablesOf(ctx, projectID)
 	distributions, distributionsErr := read.DistributionTablesOf(ctx, projectID)
-	columns, columnsErr := ColumnsOf(ctx, read, projectID)
+	ticks, ticksErr := read.TableColumnsOf(ctx, projectID)
+	tableTicks := ticksByTable(ticks)
 	capitalOf := map[uuid.UUID]uuid.UUID{}
 	for _, row := range distributions {
 		capitalOf[row.TableID] = row.CapitalTableID
@@ -86,14 +87,14 @@ func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, lang
 		}
 		for _, table := range tables {
 			if table.ItemTable.ItemID == row.ID {
-				item.Tables = append(item.Tables, Table{table.ItemTable, table.Title, TableKind(table.Kind), table.IsActive == 1, ticksOf(columns[table.ItemTable.ID]),
-					capitalOf[table.ItemTable.ID]})
+				item.Tables = append(item.Tables, Table{table.ItemTable, table.Title, TableKind(table.Kind), table.IsActive == 1,
+					append([]Ticked{}, tableTicks[table.ItemTable.ID]...), capitalOf[table.ItemTable.ID]})
 			}
 		}
 		items = append(items, item)
 	}
 	namedErr := namedIn(ctx, read, items, language)
-	return items, errors.Join(err, inCategoriesErr, tablesErr, distributionsErr, columnsErr, namedErr)
+	return items, errors.Join(err, inCategoriesErr, tablesErr, distributionsErr, ticksErr, namedErr)
 }
 
 // namedIn names each built-in item of items by its word in language, as its reader reads it in every list, an entry's table among them: Partner A
@@ -112,15 +113,6 @@ func namedIn(ctx context.Context, read *store.Queries, items []Item, language st
 		}
 	}
 	return err
-}
-
-// ticksOf is the ticks of a table's columns.
-func ticksOf(columns []Column) []Ticked {
-	ticks := make([]Ticked, 0, len(columns))
-	for _, column := range columns {
-		ticks = append(ticks, Ticked{ColumnID: column.ID, IsRequired: column.IsRequired})
-	}
-	return ticks
 }
 
 // Lines reads projectID's lines, disabled ones included: those of expenses first, then revenue's, then the partners' equity's two built-in items,

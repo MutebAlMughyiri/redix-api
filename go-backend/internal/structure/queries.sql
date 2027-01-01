@@ -87,9 +87,12 @@ DELETE FROM item_tables WHERE id = ?;
 SELECT * FROM project_columns WHERE project_id = ? ORDER BY sort_order, id;
 
 -- name: TableColumnsOf :many
--- The columns every table of a project ticks, each with whether its entries must give it (redix-api #196 R3, R8).
+-- The columns every table of a project ticks, each with whether its entries must give it (redix-api #196 R3, R8), each table's in the project's
+-- one order (D3): the ticks an item's tables are read with, without the columns themselves (redix-api #240 Q2).
 SELECT table_columns.* FROM table_columns JOIN item_tables ON item_tables.id = table_columns.table_id JOIN items ON items.id = item_tables.item_id
-WHERE items.project_id = ?;
+    JOIN project_columns ON project_columns.id = table_columns.column_id AND project_columns.project_id = items.project_id
+WHERE items.project_id = ?
+ORDER BY project_columns.sort_order, project_columns.id;
 
 -- name: ColumnChoicesOf :many
 -- The choices of every list column of a project, the stopped ones included, in order (redix-api #196 D4).

@@ -9,9 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // printedOf is those of columns a table prints, in their order (R1): those that print in the reports, but its amount, the
@@ -33,6 +36,21 @@ type registers struct {
 	movements map[structure.MovementType]string
 	// on is what a toggle that is on prints, «نعم»; off, it prints nothing (redix-api #211 D9).
 	on string
+}
+
+// registersOf is the names a report prints for each register of c's project - its suppliers, accounts and payment methods - and for whether a
+// payment is inside its contract, a movement and a ticked box, in words' Arabic (redix-api #226 D0).
+func registersOf(c changes.Change, words translations.Book) (registers, error) {
+	names, err := c.Q.RegisterNames(c.Ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: c.ProjectID, Account: int64(structure.Account),
+		PaymentMethod: int64(structure.PaymentMethod)})
+	says := words.In("ar")
+	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
+	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[wordkey.ContractorPaymentsInside], says[wordkey.ContractorPaymentsOutside]},
+		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[wordkey.ToggleOn]}
+	for _, row := range names {
+		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
+	}
+	return choices, err
 }
 
 func (g registers) viewsOf(columns []structure.Column) []ReportColumn {

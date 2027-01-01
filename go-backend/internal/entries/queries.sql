@@ -36,9 +36,10 @@ SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status = sqlc.
 
 -- name: ApprovedEntriesInTables :many
 -- A project's approved entries in the tables named, a JSON list of ids, oldest first by their date then their number: what one item's report
--- or one contract's shows, read through each table's own entries rather than every entry of the project (redix-api #240 S1, S2).
-SELECT entries.* FROM json_each(sqlc.arg(tables)) AS named JOIN entry_tables ON entry_tables.table_id = named.value
-    JOIN entries ON entries.id = entry_tables.entry_id
+-- or one contract's shows, read through each table's own entries rather than every entry of the project (redix-api #240 S1, S2); CROSS JOIN
+-- keeps that order, since joined plainly SQLite walked every approved entry of the project first (redix-api #240 Q2).
+SELECT entries.* FROM json_each(sqlc.arg(tables)) AS named CROSS JOIN entry_tables ON entry_tables.table_id = named.value
+    CROSS JOIN entries ON entries.id = entry_tables.entry_id
 WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
 ORDER BY entries.entry_date, entries.number;
 

@@ -36,7 +36,7 @@ type Facts struct {
 // Given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
 func (f Facts) Given(entry store.Entry) (Request, error) {
 	given := Request{ID: entry.ID, ItemID: f.ItemOf(entry).ID, TableID: f.TableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementType(entry.Movement), AccountID: f.AccountOf[entry.ID],
-		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.firstFile(entry).AttachmentID,
+		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.FileOf(entry).AttachmentID,
 		SupplierID: f.supplierIDs[entry.ID], IsOutsideContract: f.Places[entry.ID].IsOutsideContract}
 	return given, given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues))
 }
@@ -90,7 +90,8 @@ func (f Facts) accountShortByOf(entry store.Entry) fixed.Number {
 	return 0
 }
 
-func (f Facts) firstFile(entry store.Entry) store.EntryFilesOfRow {
+// FileOf is entry's own file, its oldest (redix-app #115); none for an entry without one.
+func (f Facts) FileOf(entry store.Entry) store.EntryFilesOfRow {
 	if files := f.Files[entry.ID]; len(files) > 0 {
 		return files[0]
 	}

@@ -108,7 +108,7 @@ type Pending struct {
 func (p Pending) Key() string { return p.ID.String() }
 
 func (f Facts) pending(entry store.Entry) Pending {
-	file := f.firstFile(entry)
+	file := f.FileOf(entry)
 	view := Pending{ID: entry.ID, Number: entry.Number, Kind: entry.Kind, EntryDate: entry.EntryDate, Amount: entry.Amount, TableName: f.TableNameOf(entry),
 		SupplierName: f.SupplierOf(entry).Name, AccountName: f.Accounts[f.AccountOf[entry.ID]], Description: entry.Description,
 		ContentType: file.ContentType, FileName: file.FileName, AuthorName: f.Authors[entry.CreatedByUserID],

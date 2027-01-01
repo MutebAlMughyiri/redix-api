@@ -962,8 +962,8 @@ func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntrie
 }
 
 const approvedEntriesInTables = `-- name: ApprovedEntriesInTables :many
-SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM json_each(?1) AS named JOIN entry_tables ON entry_tables.table_id = named.value
-    JOIN entries ON entries.id = entry_tables.entry_id
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM json_each(?1) AS named CROSS JOIN entry_tables ON entry_tables.table_id = named.value
+    CROSS JOIN entries ON entries.id = entry_tables.entry_id
 WHERE entries.project_id = ?2 AND entries.status = ?3
 ORDER BY entries.entry_date, entries.number
 `
@@ -975,7 +975,8 @@ type ApprovedEntriesInTablesParams struct {
 }
 
 // A project's approved entries in the tables named, a JSON list of ids, oldest first by their date then their number: what one item's report
-// or one contract's shows, read through each table's own entries rather than every entry of the project (redix-api #240 S1, S2).
+// or one contract's shows, read through each table's own entries rather than every entry of the project (redix-api #240 S1, S2); CROSS JOIN
+// keeps that order, since joined plainly SQLite walked every approved entry of the project first (redix-api #240 Q2).
 func (q *Queries) ApprovedEntriesInTables(ctx context.Context, arg ApprovedEntriesInTablesParams) ([]Entry, error) {
 	rows, err := q.query(ctx, q.approvedEntriesInTablesStmt, approvedEntriesInTables, arg.Tables, arg.ProjectID, arg.Approved)
 	if err != nil {
@@ -6132,10 +6133,13 @@ func (q *Queries) SuppliersOfEntry(ctx context.Context, entryID uuid.UUID) ([]uu
 
 const tableColumnsOf = `-- name: TableColumnsOf :many
 SELECT table_columns.table_id, table_columns.column_id, table_columns.is_required FROM table_columns JOIN item_tables ON item_tables.id = table_columns.table_id JOIN items ON items.id = item_tables.item_id
+    JOIN project_columns ON project_columns.id = table_columns.column_id AND project_columns.project_id = items.project_id
 WHERE items.project_id = ?
+ORDER BY project_columns.sort_order, project_columns.id
 `
 
-// The columns every table of a project ticks, each with whether its entries must give it (redix-api #196 R3, R8).
+// The columns every table of a project ticks, each with whether its entries must give it (redix-api #196 R3, R8), each table's in the project's
+// one order (D3): the ticks an item's tables are read with, without the columns themselves (redix-api #240 Q2).
 func (q *Queries) TableColumnsOf(ctx context.Context, projectID uuid.UUID) ([]TableColumn, error) {
 	rows, err := q.query(ctx, q.tableColumnsOfStmt, tableColumnsOf, projectID)
 	if err != nil {

@@ -22,7 +22,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // attachmentWord is what a file's cell says when the entry carries one, as the approved workbook writes it.
@@ -44,7 +43,9 @@ type ReportColumn struct {
 	Choices    []ReportChoice  `json:"choices"`
 }
 
-// ReportRow is one entry in an item's report, in its table's columns (R1); Number is 0 in a report issued before entries had one (G6).
+// ReportRow is one entry in an item's report, in its table's columns (R1); Number is 0 in a report issued before entries had one (G6). file is
+// the entry's own file, which its «المرفق» opens in a workbook (the owner, 16 Nov 2026), as the report read it (redix-api #240 Q2); no answer
+// and no snapshot holds it, so a periodic report's workbook reads its files again (PeriodicWorkbookOf).
 type ReportRow struct {
 	EntryID           uuid.UUID    `json:"entryId"`
 	Date              moment.Date  `json:"date"`
@@ -53,6 +54,7 @@ type ReportRow struct {
 	Values            []string     `json:"values"`
 	IsNew             bool         `json:"isNew"`
 	Number            int64        `json:"number"`
+	file              uuid.UUID
 }
 
 // TableReport is one table's rows: what was spent or came in, or a contract's payments (ContractReportView). A capital table of «رأس المال» has its
@@ -116,24 +118,28 @@ func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, erro
 }
 
 // itemReportsReading reads what the item reports of c's project share over the approved entries approvedIn reads from the project's lines, the
-// tables c.Access sees alone counting (#106 R6), their choices named in words' Arabic, as a report prints (redix-api #226 D0). The error is the
-// database's.
+// tables c.Access sees alone counting (#106 R6), their choices named in words' Arabic, as a report prints (redix-api #226 D0), each thing once:
+// the items and their columns come from the lines (redix-api #240 Q2). The error is the database's.
 func itemReportsReading(c changes.Change, words translations.Book, approvedIn func([]structure.Line) ([]store.Entry, error)) (ItemReports, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
 	lines, err := structure.Lines(ctx, q, projectID, c.Language)
 	if err != nil {
 		return ItemReports{}, err
 	}
+	var items []structure.Item
+	for _, line := range lines {
+		items = append(items, line.Items...)
+	}
 	approved, err := approvedIn(lines)
 	if err != nil {
 		return ItemReports{}, err
 	}
-	known, err := entries.FactsOf(c, approved)
+	known, err := entries.FactsIn(c, items, approved)
 	figures, figuresErr := accounts.FiguresOf(ctx, q, projectID, access.Everything)
 	if err := errors.Join(err, figuresErr); err != nil {
 		return ItemReports{}, err
 	}
-	shares, err := partnersOf(c, lines, figures)
+	shares, err := partnersOf(c, items, figures)
 	if err != nil {
 		return ItemReports{}, err
 	}
@@ -146,7 +152,7 @@ func itemReportsReading(c changes.Change, words translations.Book, approvedIn fu
 	for _, report := range latest {
 		newSince = report.IssuedAt
 	}
-	columns, columnsErr := structure.ColumnsOf(ctx, q, projectID)
+	projectColumns, columnsErr := structure.ProjectColumnsOf(ctx, q, projectID)
 	contractRows, err := q.ContractsOf(ctx, projectID)
 	choices, choicesErr := registersOf(c, words)
 	if err := errors.Join(err, columnsErr, choicesErr); err != nil {
@@ -160,23 +166,8 @@ func itemReportsReading(c changes.Change, words translations.Book, approvedIn fu
 	for _, row := range contractRows {
 		contractOf[row.Contract.ID] = row.Contract
 	}
-	return ItemReports{c: c, known: known, approvedOldestFirst: approved, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, registers: choices,
-		money: money, partners: shares}, nil
-}
-
-// registersOf is the names a report prints for each register of c's project - its suppliers, accounts and payment methods - and for whether a
-// payment is inside its contract, a movement and a ticked box, in words' Arabic (redix-api #226 D0).
-func registersOf(c changes.Change, words translations.Book) (registers, error) {
-	names, err := c.Q.RegisterNames(c.Ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: c.ProjectID, Account: int64(structure.Account),
-		PaymentMethod: int64(structure.PaymentMethod)})
-	says := words.In("ar")
-	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
-	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[wordkey.ContractorPaymentsInside], says[wordkey.ContractorPaymentsOutside]},
-		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[wordkey.ToggleOn]}
-	for _, row := range names {
-		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
-	}
-	return choices, err
+	return ItemReports{c: c, known: known, approvedOldestFirst: approved, newSince: newSince, lines: lines, columns: structure.ColumnsIn(projectColumns, items),
+		contracts: contractOf, registers: choices, money: money, partners: shares}, nil
 }
 
 // approvedInTables reads c's project's approved entries in tables, oldest first (redix-api #240 S1, S2).
@@ -242,7 +233,8 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 		}
 		amount := entry.Amount
 		report.Rows = append(report.Rows, ReportRow{EntryID: entry.ID, Date: entry.EntryDate, Amount: amount,
-			IsOutsideContract: r.known.Places[entry.ID].IsOutsideContract, Values: values, IsNew: entry.ApprovedAt.After(r.newSince.Time), Number: entry.Number})
+			IsOutsideContract: r.known.Places[entry.ID].IsOutsideContract, Values: values, IsNew: entry.ApprovedAt.After(r.newSince.Time), Number: entry.Number,
+			file: r.known.FileOf(entry).AttachmentID})
 		report.Total = report.Total + amount
 	}
 	return report, nil

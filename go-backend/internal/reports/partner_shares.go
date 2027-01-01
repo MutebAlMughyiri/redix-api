@@ -51,13 +51,9 @@ func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerS
 		Remaining: due - taken, IsOverdrawn: due-taken < 0}
 }
 
-// partnersOf is lines' partners: what is approved in each table of «رأس المال», summed in the database rather than from every entry of the project
-// (redix-api #240 S2), and the project's figures.
-func partnersOf(c changes.Change, lines []structure.Line, figures accounts.Figures) (partners, error) {
-	var items []structure.Item
-	for _, line := range lines {
-		items = append(items, line.Items...)
-	}
+// partnersOf is the partners of items, the project's: what is approved in each table of «رأس المال», summed in the database rather than from
+// every entry of the project (redix-api #240 S2), and the project's figures.
+func partnersOf(c changes.Change, items []structure.Item, figures accounts.Figures) (partners, error) {
 	var capitalTables []uuid.UUID
 	for _, table := range structure.BuiltInItem(items, structure.Capital).Tables {
 		capitalTables = append(capitalTables, table.ID)

@@ -4,7 +4,6 @@
 package reports
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
@@ -122,9 +121,22 @@ func ReportFileOf(r *http.Request, c changes.Change, words translations.Book, ty
 		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil, says))}})
 	}
 	project, err := c.Q.ProjectWithID(c.Ctx, c.ProjectID)
-	fileLinks, linksErr := links.OfEntries(c.Ctx, c.Q, report.EntryIDs(), r)
-	if err := errors.Join(err, linksErr); err != nil {
+	if err != nil {
 		return nil, err
 	}
-	return workbookOf(project.Name, report, fileLinks, says)
+	return workbookOf(project.Name, report, report.fileLinks(links, r), says)
+}
+
+// fileLinks is the link to the file each of the report's rows opens, by its entry, on the address request reached the API at: made from the
+// files the report read rather than reading them again (redix-api #240 Q2).
+func (r ItemReport) fileLinks(links attachments.Links, request *http.Request) map[uuid.UUID]string {
+	made := map[uuid.UUID]string{}
+	for _, table := range r.Tables {
+		for _, row := range table.Rows {
+			if row.file != uuid.Nil {
+				made[row.EntryID] = links.Of(row.file, request)
+			}
+		}
+	}
+	return made
 }

@@ -62,17 +62,45 @@ func ProjectColumnsOf(ctx context.Context, read *store.Queries, projectID uuid.U
 func ColumnsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Columns, error) {
 	projectColumns, err := ProjectColumnsOf(ctx, read, projectID)
 	ticks, ticksErr := read.TableColumnsOf(ctx, projectID)
-	columns := Columns{}
-	for _, column := range projectColumns {
-		for _, tick := range ticks {
-			if tick.ColumnID == column.ID {
-				ticked := column
-				ticked.IsRequired = tick.IsRequired
-				columns[tick.TableID] = append(columns[tick.TableID], ticked)
-			}
+	return ticked(projectColumns, ticksByTable(ticks)), errors.Join(err, ticksErr)
+}
+
+// ColumnsIn is the columns the tables of items tick, as ColumnsOf reads them, from projectColumns and the ticks items were read with: what a
+// report takes from the lines it read rather than reading them again (redix-api #240 Q2).
+func ColumnsIn(projectColumns []Column, items []Item) Columns {
+	ticks := map[uuid.UUID][]Ticked{}
+	for _, item := range items {
+		for _, table := range item.Tables {
+			ticks[table.ID] = table.Columns
 		}
 	}
-	return columns, errors.Join(err, ticksErr)
+	return ticked(projectColumns, ticks)
+}
+
+// ticked is each of projectColumns its tables tick, by table, in the order of ticks, each as required as its tick says.
+func ticked(projectColumns []Column, ticks map[uuid.UUID][]Ticked) Columns {
+	byID := map[uuid.UUID]Column{}
+	for _, column := range projectColumns {
+		byID[column.ID] = column
+	}
+	columns := Columns{}
+	for tableID, tableTicks := range ticks {
+		for _, tick := range tableTicks {
+			column := byID[tick.ColumnID]
+			column.IsRequired = tick.IsRequired
+			columns[tableID] = append(columns[tableID], column)
+		}
+	}
+	return columns
+}
+
+// ticksByTable is the ticks of rows by their table, in the order of rows.
+func ticksByTable(rows []store.TableColumn) map[uuid.UUID][]Ticked {
+	ticks := map[uuid.UUID][]Ticked{}
+	for _, row := range rows {
+		ticks[row.TableID] = append(ticks[row.TableID], Ticked{ColumnID: row.ColumnID, IsRequired: row.IsRequired})
+	}
+	return ticks
 }
 
 // choicesOf is the choices of every list column of projectID, by column, each column's in order.

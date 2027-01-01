@@ -27,6 +27,15 @@ func FactsOf(c changes.Change, entries []store.Entry) (Facts, error) {
 	return f, f.ReadEntries(c, entries)
 }
 
+// FactsIn is FactsOf over items, the project's as the caller read them, rather than reading them again (redix-api #240 Q2).
+func FactsIn(c changes.Change, items []structure.Item, entries []store.Entry) (Facts, error) {
+	f, err := namesIn(c, items)
+	if err != nil {
+		return f, err
+	}
+	return f, f.ReadEntries(c, entries)
+}
+
 // sharedFactsOf reads what the lists and the pending show beside each entry's own facts: the project's names, its accounts' balances, and the
 // money waiting to leave each account, each a sum the database makes (redix-api #232). A list reads it once, then each batch's own (#87).
 func sharedFactsOf(c changes.Change) (Facts, error) {
@@ -45,8 +54,17 @@ func sharedFactsOf(c changes.Change) (Facts, error) {
 // NamesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods and suppliers,
 // and every person's - with no money and no entry's own facts yet: what a history screen reads once, then the entries of each batch (#87).
 func NamesOf(c changes.Change) (Facts, error) {
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
+	if err != nil {
+		return Facts{}, err
+	}
+	return namesIn(c, items)
+}
+
+// namesIn is the names NamesOf reads, the project's items given.
+func namesIn(c changes.Change, items []structure.Item) (Facts, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
-	f, err := itemsAndSuppliersOf(c)
+	f, err := itemsAndSuppliersOf(c, items)
 	if err != nil {
 		return f, err
 	}
@@ -68,16 +86,12 @@ func NamesOf(c changes.Change) (Facts, error) {
 	return f, err
 }
 
-// itemsAndSuppliersOf reads the project's items with their tables, and its suppliers: the names every reader of an entry's facts needs.
-func itemsAndSuppliersOf(c changes.Change) (Facts, error) {
+// itemsAndSuppliersOf is the project's items with their tables, and its suppliers read: the names every reader of an entry's facts needs.
+func itemsAndSuppliersOf(c changes.Change, items []structure.Item) (Facts, error) {
 	f := linkedFacts()
 	f.Places, f.Files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
 	f.Tables, f.Items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.Accounts, f.PaymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
-	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
-	if err != nil {
-		return f, err
-	}
 	for _, item := range items {
 		f.Items[item.ID] = item
 		for _, table := range item.Tables {
@@ -94,7 +108,11 @@ func itemsAndSuppliersOf(c changes.Change) (Facts, error) {
 // SupplierFactsOf reads what a statement of entries prints beside each - its item, its supplier and its files - and none of the accounts, payment
 // methods or people the other facts carry: the VAT statement's (redix-api #240 S3).
 func SupplierFactsOf(c changes.Change, entries []store.Entry) (Facts, error) {
-	f, err := itemsAndSuppliersOf(c)
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
+	if err != nil {
+		return Facts{}, err
+	}
+	f, err := itemsAndSuppliersOf(c, items)
 	if err != nil {
 		return f, err
 	}
