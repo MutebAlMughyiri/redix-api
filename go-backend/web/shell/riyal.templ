@@ -4,7 +4,7 @@
 package shell
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // Riyal is the Saudi Riyal sign, U+20C1 (Unicode 17.0), where the app writes ر.س: the character a keyboard types, drawn by the device's own font,
@@ -13,5 +13,5 @@ import (
 // (the owner, 24 Nov 2026, findings row 392); id names this
 // one.
 templ Riyal(p Page, id string) {
-	<span id={ id } class="riyal" role="img" aria-label={ p.Words.Of(translations.AccountsRiyal) }>{ "\u20C1" }</span>
+	<span id={ id } class="riyal" role="img" aria-label={ p.Words.Of(wordkey.AccountsRiyal) }>{ "\u20C1" }</span>
 }

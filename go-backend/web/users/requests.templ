@@ -10,7 +10,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -20,15 +20,15 @@ import (
 // saying when some are not theirs.
 templ myPermissionsPage(p shell.Page, shown myPermissionsShown) {
 	<div class="view-head">
-		<h2 id="myPermissions.title">{ p.Words.Of(translations.PermissionsMine) }</h2>
+		<h2 id="myPermissions.title">{ p.Words.Of(wordkey.PermissionsMine) }</h2>
 		<span id="myPermissions.actions" class="head-actions">
 			@shell.SearchToggle(p, "myPermissions.searchToggle", "/tab/myPermissions")
-			<button id="myPermissions.ask" class="primary small" type="button" hx-get="/tab/permissionRequest" hx-target="[id='web.content']">{ p.Words.Of(translations.PermissionRequestsAsk) }</button>
+			<button id="myPermissions.ask" class="primary small" type="button" hx-get="/tab/permissionRequest" hx-target="[id='web.content']">{ p.Words.Of(wordkey.PermissionRequestsAsk) }</button>
 		</span>
 	</div>
 	if p.Searching {
 		<form id="myPermissions.filters" class="filters" hx-get="/tab/myPermissions" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			@shell.SearchField(p, "myPermissions", translations.PermissionsMine, shown.text)
+			@shell.SearchField(p, "myPermissions", wordkey.PermissionsMine, shown.text)
 		</form>
 	}
 	<div id="myPermissions.page" class="entry-form">
@@ -36,19 +36,19 @@ templ myPermissionsPage(p shell.Page, shown myPermissionsShown) {
 			<p id="myPermissions.notice" class="notice" role="status">{ p.Words.Of(shown.said.Notice) }</p>
 		}
 		@shell.RefusalLine(p, "myPermissions.refusal", shown.said.Refusal)
-		<p id="myPermissions.hint" class="hint">{ p.Words.Of(translations.PermissionsMineHint) }</p>
+		<p id="myPermissions.hint" class="hint">{ p.Words.Of(wordkey.PermissionsMineHint) }</p>
 		if shown.asked {
 			<div id="myPermissions.requestCard" class="request-card">
 				<p id="myPermissions.request" class="lines">{ shown.requestText(p) }</p>
 				if shown.request.IsWaiting() {
-					<button id="myPermissions.withdraw" class="quiet-button" type="button" hx-post="/permission-request/withdraw" hx-target="[id='web.content']">{ p.Words.Of(translations.PermissionRequestsWithdraw) }</button>
+					<button id="myPermissions.withdraw" class="quiet-button" type="button" hx-post="/permission-request/withdraw" hx-target="[id='web.content']">{ p.Words.Of(wordkey.PermissionRequestsWithdraw) }</button>
 				}
 			</div>
 		}
 		<fieldset id="myPermissions.permissions" class="permission-ticks">
 			@permissionTickList(p, "myPermissions", shown.shows(p), p.May, readOnlyTick)
 		</fieldset>
-		@tableTicks(p, p.Words.Of(translations.PermissionsMineTables), "", shown.tables, p.Sees, readOnlyTables)
+		@tableTicks(p, p.Words.Of(wordkey.PermissionsMineTables), "", shown.tables, p.Sees, readOnlyTables)
 	</div>
 }
 
@@ -56,15 +56,15 @@ templ myPermissionsPage(p shell.Page, shown myPermissionsShown) {
 // Read project fixed; Send, gray until a tick changes, asks the reason in the details panel.
 templ askPage(p shell.Page) {
 	<div class="view-head">
-		<h2 id="permissionRequest.title">{ p.Words.Of(translations.PermissionRequestsTitle) }</h2>
+		<h2 id="permissionRequest.title">{ p.Words.Of(wordkey.PermissionRequestsTitle) }</h2>
 	</div>
 	<form id="permissionRequest.form" class="entry-form" hx-on:change={ templ.JSUnsafeFuncCall(askedChanged) }>
-		<p id="permissionRequest.hint" class="hint">{ p.Words.Of(translations.PermissionRequestsHint) }</p>
+		<p id="permissionRequest.hint" class="hint">{ p.Words.Of(wordkey.PermissionRequestsHint) }</p>
 		<fieldset id="permissionRequest.permissions" class="permission-ticks">
 			@permissionTickList(p, "permissionRequest", shell.PermissionTicks, p.May, shell.FormTick)
 		</fieldset>
 		<span id="permissionRequest.actions" class="details-actions">
-			<button id="permissionRequest.send" class="primary small" type="button" disabled hx-get="/details/permission-request" hx-include="[id='permissionRequest.form']" hx-target="[id='web.details']">{ p.Words.Of(translations.PermissionRequestsSend) }</button>
+			<button id="permissionRequest.send" class="primary small" type="button" disabled hx-get="/details/permission-request" hx-include="[id='permissionRequest.form']" hx-target="[id='web.details']">{ p.Words.Of(wordkey.PermissionRequestsSend) }</button>
 		</span>
 	</form>
 }
@@ -72,16 +72,16 @@ templ askPage(p shell.Page) {
 // askForm is Ask for permissions' Send in the details panel, as the app's dialog asks it: the reason, and below it what the ticks ask; why it
 // could not be sent.
 templ askForm(p shell.Page, asked []string, reason, refusal string) {
-	@shell.PanelHead(p, "permissionRequest.dialog", p.Words.Of(translations.PermissionRequestsTitle))
+	@shell.PanelHead(p, "permissionRequest.dialog", p.Words.Of(wordkey.PermissionRequestsTitle))
 	<form id="permissionRequest.reasonForm" class="details-form" hx-post="/permission-request" hx-include="[id='permissionRequest.form']" hx-target="[id='web.details']">
 		<div class="field">
-			<label id="permissionRequest.reason.label" for="permissionRequest.reason">{ p.Words.Of(translations.PermissionRequestsReason) }</label>
+			<label id="permissionRequest.reason.label" for="permissionRequest.reason">{ p.Words.Of(wordkey.PermissionRequestsReason) }</label>
 			<textarea id="permissionRequest.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(naming.ReasonMaxLength) } autofocus>{ reason }</textarea>
 		</div>
 		<p id="permissionRequest.asked" class="hint lines">{ strings.Join(asked, "\n") }</p>
 		@shell.RefusalLine(p, "permissionRequest.refusal", refusal)
 		<span id="permissionRequest.dialogActions" class="details-actions">
-			<button id="permissionRequest.save" class="primary small" type="submit">{ p.Words.Of(translations.PermissionRequestsSend) }</button>
+			<button id="permissionRequest.save" class="primary small" type="submit">{ p.Words.Of(wordkey.PermissionRequestsSend) }</button>
 		</span>
 	</form>
 }
@@ -90,7 +90,7 @@ templ askForm(p shell.Page, asked []string, reason, refusal string) {
 // why and when, with Approve and Reject; what the last decision said.
 templ requestsList(p shell.Page, shown requestsShown) {
 	<div class="view-head">
-		<h2 id="permissionRequests.title">{ p.Words.Of(translations.PermissionRequestsListTitle) }</h2>
+		<h2 id="permissionRequests.title">{ p.Words.Of(wordkey.PermissionRequestsListTitle) }</h2>
 	</div>
 	if shown.said.Notice != "" {
 		<p id="permissionRequests.notice" class="notice" role="status">{ p.Words.Of(shown.said.Notice, shown.decided) }</p>
@@ -99,7 +99,7 @@ templ requestsList(p shell.Page, shown requestsShown) {
 		<p id="permissionRequests.refusal" class="refusal" role="alert">{ p.Words.Of(shown.said.Refusal) }</p>
 	}
 	if len(shown.page) == 0 {
-		<p id="permissionRequests.empty" class="empty">{ p.Words.Of(translations.PermissionRequestsEmpty) }</p>
+		<p id="permissionRequests.empty" class="empty">{ p.Words.Of(wordkey.PermissionRequestsEmpty) }</p>
 	} else {
 		<ul id="requests.rows" class="request-list">
 			@requestRows(p, shown)
@@ -115,8 +115,8 @@ templ requestRows(p shell.Page, shown requestsShown) {
 			<strong id={ "permissionRequests.row." + request.ID.String() + ".title" }>{ request.DisplayName }</strong>
 			<p id={ "permissionRequests.row." + request.ID.String() + ".subtitle" } class="hint lines">{ askedIn(p, request, shown.location) }</p>
 			<span id={ "permissionRequests.row." + request.ID.String() + ".actions" } class="details-actions">
-				<button id={ "permissionRequests.approve." + request.ID.String() } class="quiet-button" type="button" { shell.Gray(p.Lacking(access.ApprovePermissionRequests))... } hx-post={ "/permission-request/" + request.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.Words.Of(translations.PermissionRequestsApprove) }</button>
-				<button id={ "permissionRequests.reject." + request.ID.String() } class="quiet-button" type="button" { shell.Gray(p.Lacking(access.RejectPermissionRequests))... } hx-get={ "/details/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.Words.Of(translations.PermissionRequestsReject) }</button>
+				<button id={ "permissionRequests.approve." + request.ID.String() } class="quiet-button" type="button" { shell.Gray(p.Lacking(access.ApprovePermissionRequests))... } hx-post={ "/permission-request/" + request.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.Words.Of(wordkey.PermissionRequestsApprove) }</button>
+				<button id={ "permissionRequests.reject." + request.ID.String() } class="quiet-button" type="button" { shell.Gray(p.Lacking(access.RejectPermissionRequests))... } hx-get={ "/details/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.PermissionRequestsReject) }</button>
 			</span>
 		</li>
 	}
@@ -125,16 +125,16 @@ templ requestRows(p shell.Page, shown requestsShown) {
 // requestRejectForm is a request's Reject in the details panel, as the app's sheet asks it: who asked and what, the reason, and why it could not be
 // kept.
 templ requestRejectForm(p shell.Page, request users.RequestView, location *time.Location, refusal string) {
-	@shell.PanelHead(p, "permissionRequests.reject", p.Words.Of(translations.PermissionRequestsRejectTitle, request.DisplayName))
+	@shell.PanelHead(p, "permissionRequests.reject", p.Words.Of(wordkey.PermissionRequestsRejectTitle, request.DisplayName))
 	<form id="permissionRequests.requestRejectForm" class="details-form" hx-post={ "/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">
 		<p id="permissionRequests.about" class="hint lines">{ askedIn(p, request, location) }</p>
 		<div class="field">
-			<label id="permissionRequests.rejectReason.label" for="permissionRequests.rejectReason">{ p.Words.Of(translations.PermissionRequestsRejectReason) }</label>
+			<label id="permissionRequests.rejectReason.label" for="permissionRequests.rejectReason">{ p.Words.Of(wordkey.PermissionRequestsRejectReason) }</label>
 			<textarea id="permissionRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(naming.ReasonMaxLength) } autofocus></textarea>
 		</div>
 		@shell.RefusalLine(p, "permissionRequests.rejectRefusal", refusal)
 		<span id="permissionRequests.rejectActions" class="details-actions">
-			<button id="permissionRequests.rejectSend" class="primary small" type="submit">{ p.Words.Of(translations.PermissionRequestsReject) }</button>
+			<button id="permissionRequests.rejectSend" class="primary small" type="submit">{ p.Words.Of(wordkey.PermissionRequestsReject) }</button>
 		</span>
 	</form>
 }

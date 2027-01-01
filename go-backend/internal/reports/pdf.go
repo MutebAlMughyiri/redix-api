@@ -12,6 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -107,6 +108,6 @@ func PeriodicFileName(number int64, format Format) string {
 // reportWordsOf is the words the report files read from words, in Arabic.
 func reportWordsOf(words translations.Book) reportWords {
 	says := words.In("ar")
-	return reportWords{expenses: says[translations.ReportsPendingExpenses], revenue: says[translations.ReportsPendingRevenue], partners: says[translations.ReportsPendingPartnersEquity],
-		remaining: says[translations.ContractsRemaining], cost: says[translations.SummaryNetCost]}
+	return reportWords{expenses: says[wordkey.ReportsPendingExpenses], revenue: says[wordkey.ReportsPendingRevenue], partners: says[wordkey.ReportsPendingPartnersEquity],
+		remaining: says[wordkey.ContractsRemaining], cost: says[wordkey.SummaryNetCost]}
 }

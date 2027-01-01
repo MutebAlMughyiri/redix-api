@@ -11,7 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -22,7 +22,7 @@ import (
 // menu's on the web (findings row 316).
 templ reportsPage(p shell.Page, shown reportsShown) {
 	<div class="view-head">
-		<h2 id="reports.title">{ p.Words.Of(translations.ReportsTitle) }</h2>
+		<h2 id="reports.title">{ p.Words.Of(wordkey.ReportsTitle) }</h2>
 		<span id="reports.actions" class="head-actions">
 			<button
 				id="reports.issue"
@@ -31,26 +31,26 @@ templ reportsPage(p shell.Page, shown reportsShown) {
 				{ shell.Gray(p.Refusal(access.GenerateReports))... }
 				hx-get="/tab/reports?asking=issue"
 				hx-target="[id='web.content']"
-			>{ p.Words.Of(translations.ReportsIssue, strconv.FormatInt(shown.next.Number, 10)) }</button>
+			>{ p.Words.Of(wordkey.ReportsIssue, strconv.FormatInt(shown.next.Number, 10)) }</button>
 		</span>
 	</div>
 	if shown.asking {
 		<div id="reports.ask" class="ask">
-			<b id="reports.askQuestion">{ p.Words.Of(translations.ReportsIssueQuestion, strconv.FormatInt(shown.next.Number, 10)) }</b>
-			<span id="reports.askExplain">{ p.Words.Of(translations.ReportsIssueExplain, shown.waitingCount()) }</span>
+			<b id="reports.askQuestion">{ p.Words.Of(wordkey.ReportsIssueQuestion, strconv.FormatInt(shown.next.Number, 10)) }</b>
+			<span id="reports.askExplain">{ p.Words.Of(wordkey.ReportsIssueExplain, shown.waitingCount()) }</span>
 			<span id="reports.askBalances">{ shown.balancesLine(p) }</span>
-			<button id="reports.issueConfirm" class="primary small" type="button" hx-post="/reports/issue" hx-vals={ `{"number":"` + strconv.FormatInt(shown.next.Number, 10) + `"}` } hx-target="[id='web.content']">{ p.Words.Of(translations.ReportsIssue, strconv.FormatInt(shown.next.Number, 10)) }</button>
-			<button id="reports.issueCancel" class="quiet-button" type="button" hx-get="/tab/reports" hx-target="[id='web.content']">{ p.Words.Of(translations.CommonCancel) }</button>
+			<button id="reports.issueConfirm" class="primary small" type="button" hx-post="/reports/issue" hx-vals={ `{"number":"` + strconv.FormatInt(shown.next.Number, 10) + `"}` } hx-target="[id='web.content']">{ p.Words.Of(wordkey.ReportsIssue, strconv.FormatInt(shown.next.Number, 10)) }</button>
+			<button id="reports.issueCancel" class="quiet-button" type="button" hx-get="/tab/reports" hx-target="[id='web.content']">{ p.Words.Of(wordkey.CommonCancel) }</button>
 		</div>
 	}
 	if shown.said.Notice != "" {
 		<p id="reports.notice" class="notice" role="status">{ p.Words.Of(shown.said.Notice) }</p>
 	}
 	@shell.RefusalLine(p, "reports.refusal", shown.said.Refusal)
-	<h3 id="reports.periodicHeading" class="section-title">{ p.Words.Of(translations.ReportsPeriodic) }</h3>
+	<h3 id="reports.periodicHeading" class="section-title">{ p.Words.Of(wordkey.ReportsPeriodic) }</h3>
 	switch  {
 		case len(shown.issued) == 0:
-			<p id="reports.noneIssued" class="empty">{ p.Words.Of(translations.ReportsNoneIssued) }</p>
+			<p id="reports.noneIssued" class="empty">{ p.Words.Of(wordkey.ReportsNoneIssued) }</p>
 		default:
 			<div class="grid-wrap">
 				<table id="reports.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
@@ -73,7 +73,7 @@ templ reportRows(p shell.Page, shown reportsShown) {
 			hx-get={ "/tab/periodicReport?number=" + strconv.FormatInt(report.Number, 10) }
 			hx-target="[id='web.content']"
 		>
-			<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".title" }>{ p.Words.Of(translations.ReportsReportNumber) + " " + strconv.FormatInt(report.Number, 10) }</td>
+			<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".title" }>{ p.Words.Of(wordkey.ReportsReportNumber) + " " + strconv.FormatInt(report.Number, 10) }</td>
 			<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".issuedAt" }>{ shell.DayText(report.IssuedAt, shown.location) }</td>
 		</tr>
 	}
@@ -91,7 +91,7 @@ templ itemReportsPage(p shell.Page, shown itemReports) {
 	</div>
 	<p id="itemReports.sum" class="sum">
 		<b id="itemReports.total" class="big">{ shell.Money(shown.total) } @shell.Riyal(p, "itemReports.total.riyal")</b>
-		<span id="itemReports.count" class="hint">{ p.Words.Of(translations.ReportsItemsCount, strconv.Itoa(shown.itemCount())) }</span>
+		<span id="itemReports.count" class="hint">{ p.Words.Of(wordkey.ReportsItemsCount, strconv.Itoa(shown.itemCount())) }</span>
 	</p>
 	if p.Searching {
 		<form id="itemReports.filters" class="filters" hx-get={ "/tab/" + shown.side.name } hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
@@ -102,9 +102,9 @@ templ itemReportsPage(p shell.Page, shown itemReports) {
 		<table id="itemReports.grid" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
 			<thead>
 				<tr>
-					<th id="itemReports.head.name">{ p.Words.Of(translations.ReportsCategoryAndItem) }</th>
-					<th id="itemReports.head.total" class="num">{ p.Words.Of(translations.ReportsTotal) }</th>
-					<th id="itemReports.head.share" class="share">{ p.Words.Of(translations.ReportsOfSide, p.Words.Of(shown.side.word)) }</th>
+					<th id="itemReports.head.name">{ p.Words.Of(wordkey.ReportsCategoryAndItem) }</th>
+					<th id="itemReports.head.total" class="num">{ p.Words.Of(wordkey.ReportsTotal) }</th>
+					<th id="itemReports.head.share" class="share">{ p.Words.Of(wordkey.ReportsOfSide, p.Words.Of(shown.side.word)) }</th>
 					<th id="itemReports.head.go" class="go"></th>
 				</tr>
 			</thead>
@@ -121,7 +121,7 @@ templ itemReportsPage(p shell.Page, shown itemReports) {
 			}
 			<tfoot>
 				<tr>
-					<td id="itemReports.foot.label">{ p.Words.Of(translations.ReportsTotal) }</td>
+					<td id="itemReports.foot.label">{ p.Words.Of(wordkey.ReportsTotal) }</td>
 					<td id="itemReports.foot.total" class="num">{ shell.Money(shown.total) }</td>
 					<td id="itemReports.foot.share"></td>
 					<td id="itemReports.foot.go"></td>
@@ -139,7 +139,7 @@ templ categoryGroup(p shell.Page, shown itemReports, category reports.CategoryTo
 			<td id={ "itemReports.category." + category.ID.String() + ".title" }>
 				<span id={ "itemReports.category." + category.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ shell.Arrow }</span>
 				<span id={ "itemReports.category." + category.ID.String() + ".name" }>{ category.Name }</span>
-				<span id={ "itemReports.category." + category.ID.String() + ".count" } class="hint count">{ shell.PartsLine(p.Words.Of(translations.ReportsItemsCount, strconv.Itoa(len(items))), p.Words.Of(translations.ReportsEntriesCount, strconv.Itoa(category.EntryCount))) }</span>
+				<span id={ "itemReports.category." + category.ID.String() + ".count" } class="hint count">{ shell.PartsLine(p.Words.Of(wordkey.ReportsItemsCount, strconv.Itoa(len(items))), p.Words.Of(wordkey.ReportsEntriesCount, strconv.Itoa(category.EntryCount))) }</span>
 			</td>
 			<td id={ "itemReports.category." + category.ID.String() + ".figure" } class="num">{ shell.Money(category.Total) }</td>
 			<td id={ "itemReports.category." + category.ID.String() + ".shareCell" } class="share">
@@ -155,7 +155,7 @@ templ categoryGroup(p shell.Page, shown itemReports, category reports.CategoryTo
 templ itemReportRows(p shell.Page, shown itemReports, items []reports.ItemTotal, class string) {
 	for _, item := range items {
 		<tr id={ "itemReports.item." + item.ID.String() } class={ class } tabindex="0" aria-selected="false" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
-			<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name } <span id={ "itemReports.item." + item.ID.String() + ".count" } class="hint count">{ shell.PartsLine(p.Words.Of(translations.ReportsTablesCount, strconv.Itoa(item.TableCount)), p.Words.Of(translations.ReportsEntriesCount, strconv.Itoa(item.EntryCount))) }</span></td>
+			<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name } <span id={ "itemReports.item." + item.ID.String() + ".count" } class="hint count">{ shell.PartsLine(p.Words.Of(wordkey.ReportsTablesCount, strconv.Itoa(item.TableCount)), p.Words.Of(wordkey.ReportsEntriesCount, strconv.Itoa(item.EntryCount))) }</span></td>
 			<td id={ "itemReports.item." + item.ID.String() + ".total" } class="num">{ shell.Money(item.Total) }</td>
 			<td id={ "itemReports.item." + item.ID.String() + ".shareCell" } class="share">
 				@shareCell("itemReports.item."+item.ID.String()+".share", fixed.ShareOf(item.Total, shown.total), statement.Percent(item.Total, shown.total))
@@ -178,10 +178,10 @@ templ shareCell(id string, of fixed.Share, written string) {
 templ periodicReportPage(p shell.Page, shown periodicReportShown) {
 	switch  {
 		case !shown.found:
-			<p id="periodicReport.notFound" class="empty">{ p.Words.Of(translations.ReportsRefused) }</p>
+			<p id="periodicReport.notFound" class="empty">{ p.Words.Of(wordkey.ReportsRefused) }</p>
 		default:
 			<div class="view-head">
-				<h2 id="periodicReport.title">{ shell.PartsLine(p.Words.Of(translations.ReportsReportNumber)+" "+strconv.FormatInt(shown.report.Number, 10), shell.DayText(shown.report.IssuedAt, shown.location)) }</h2>
+				<h2 id="periodicReport.title">{ shell.PartsLine(p.Words.Of(wordkey.ReportsReportNumber)+" "+strconv.FormatInt(shown.report.Number, 10), shell.DayText(shown.report.IssuedAt, shown.location)) }</h2>
 				<span id="periodicReport.actions" class="head-actions">
 					@Files(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "")
 				</span>

@@ -14,7 +14,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/google/uuid"
 )
 
@@ -31,24 +31,24 @@ const Riyadh = "Asia/Riyadh"
 
 // All are the zones offered, Saudi Arabia first.
 var All = []Zone{
-	{"Asia/Riyadh", translations.TimeZoneRiyadh},
-	{"Asia/Dubai", translations.TimeZoneDubai},
-	{"Asia/Kuwait", translations.TimeZoneKuwait},
-	{"Asia/Bahrain", translations.TimeZoneBahrain},
-	{"Asia/Qatar", translations.TimeZoneDoha},
-	{"Asia/Muscat", translations.TimeZoneMuscat},
-	{"Africa/Cairo", translations.TimeZoneCairo},
-	{"Asia/Amman", translations.TimeZoneAmman},
-	{"Europe/Istanbul", translations.TimeZoneIstanbul},
-	{"Europe/London", translations.TimeZoneLondon},
-	{"Europe/Paris", translations.TimeZoneParis},
-	{"Asia/Kolkata", translations.TimeZoneNewDelhi},
-	{"Asia/Karachi", translations.TimeZoneKarachi},
-	{"Asia/Dhaka", translations.TimeZoneDhaka},
-	{"Asia/Manila", translations.TimeZoneManila},
-	{"Asia/Shanghai", translations.TimeZoneBeijing},
-	{"America/New_York", translations.TimeZoneNewYork},
-	{"America/Los_Angeles", translations.TimeZoneLosAngeles},
+	{"Asia/Riyadh", wordkey.TimeZoneRiyadh},
+	{"Asia/Dubai", wordkey.TimeZoneDubai},
+	{"Asia/Kuwait", wordkey.TimeZoneKuwait},
+	{"Asia/Bahrain", wordkey.TimeZoneBahrain},
+	{"Asia/Qatar", wordkey.TimeZoneDoha},
+	{"Asia/Muscat", wordkey.TimeZoneMuscat},
+	{"Africa/Cairo", wordkey.TimeZoneCairo},
+	{"Asia/Amman", wordkey.TimeZoneAmman},
+	{"Europe/Istanbul", wordkey.TimeZoneIstanbul},
+	{"Europe/London", wordkey.TimeZoneLondon},
+	{"Europe/Paris", wordkey.TimeZoneParis},
+	{"Asia/Kolkata", wordkey.TimeZoneNewDelhi},
+	{"Asia/Karachi", wordkey.TimeZoneKarachi},
+	{"Asia/Dhaka", wordkey.TimeZoneDhaka},
+	{"Asia/Manila", wordkey.TimeZoneManila},
+	{"Asia/Shanghai", wordkey.TimeZoneBeijing},
+	{"America/New_York", wordkey.TimeZoneNewYork},
+	{"America/Los_Angeles", wordkey.TimeZoneLosAngeles},
 }
 
 // locations holds every zone on the list, loaded once from the database built in (redix-api #160 B12).

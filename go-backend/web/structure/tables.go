@@ -18,7 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -88,10 +88,10 @@ func untickWarnings(c changes.Change, p shell.Page, asked tableAsked, typed tabl
 		switch {
 		case column.Holds.IsMinus() && use.Counting > 0:
 			if taker >= 0 {
-				warnings = append(warnings, p.Words.Of(translations.TablesHandOverWarning, column.Name, strconv.Itoa(use.Counting), asked.columns[taker].Name))
+				warnings = append(warnings, p.Words.Of(wordkey.TablesHandOverWarning, column.Name, strconv.Itoa(use.Counting), asked.columns[taker].Name))
 			}
 		case column.Holds.IsValue() && use.Entries > 0:
-			warnings = append(warnings, p.Words.Of(translations.TablesUntickWarning, column.Name, strconv.Itoa(use.Entries)))
+			warnings = append(warnings, p.Words.Of(wordkey.TablesUntickWarning, column.Name, strconv.Itoa(use.Entries)))
 		}
 	}
 	return warnings, nil
@@ -211,9 +211,9 @@ func tableLine(p shell.Page, table entries.ItemTableView) string {
 	agreed := ""
 	switch {
 	case table.Contract.HasNoValue:
-		agreed = p.Words.Of(translations.ContractsNoValue)
+		agreed = p.Words.Of(wordkey.ContractsNoValue)
 	case table.Kind == structure.ContractTable:
-		agreed = shell.PartsLine(p.Words.Of(translations.TablesIsContract), p.Words.Of(translations.ContractsRemaining)+" "+shell.ContractRemaining(table.Contract))
+		agreed = shell.PartsLine(p.Words.Of(wordkey.TablesIsContract), p.Words.Of(wordkey.ContractsRemaining)+" "+shell.ContractRemaining(table.Contract))
 	}
-	return shell.PartsLine(agreed, p.Words.Of(translations.ReportsEntriesCount, strconv.FormatInt(table.Count, 10)))
+	return shell.PartsLine(agreed, p.Words.Of(wordkey.ReportsEntriesCount, strconv.FormatInt(table.Count, 10)))
 }

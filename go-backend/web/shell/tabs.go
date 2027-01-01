@@ -17,7 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // menuItem is an item of the side menu: its tab's name and its title's word.
@@ -38,7 +38,7 @@ func (p Page) itemRefusal(item menuItem) string {
 	if refusal := p.TabRefusal(item.name); refusal != "" || p.built(item.name) {
 		return refusal
 	}
-	return p.Words.Of(translations.CommonNextRelease)
+	return p.Words.Of(wordkey.CommonNextRelease)
 }
 
 // dailyMenu are the side menu's items used every day, and foldedMenu those used now and then, folded under More until it is opened (the owner,
@@ -49,15 +49,15 @@ func (p Page) itemRefusal(item menuItem) string {
 // the app and here (the owner, 8 Dec 2026).
 var (
 	dailyMenu = []menuItem{
-		{"home", translations.WebHome}, {"entries", translations.EntriesTitle}, {"approvals", translations.ApprovalsTitle}, {"accounts", translations.AccountsTitle},
-		{"suppliers", translations.SuppliersTitle}, {"contracts", translations.ContractsTitle}, {"reports", translations.ReportsTitle}, {"expenses", translations.SummaryExpenses},
-		{"revenue", translations.SummaryRevenue}, {"capital", translations.ItemsCapital}, {"distributions", translations.ItemsDistributions}, {"sales", translations.ItemsSales},
-		{"projectHistory", translations.HistoryProjectTitle}, {"users", translations.UsersTitle},
+		{"home", wordkey.WebHome}, {"entries", wordkey.EntriesTitle}, {"approvals", wordkey.ApprovalsTitle}, {"accounts", wordkey.AccountsTitle},
+		{"suppliers", wordkey.SuppliersTitle}, {"contracts", wordkey.ContractsTitle}, {"reports", wordkey.ReportsTitle}, {"expenses", wordkey.SummaryExpenses},
+		{"revenue", wordkey.SummaryRevenue}, {"capital", wordkey.ItemsCapital}, {"distributions", wordkey.ItemsDistributions}, {"sales", wordkey.ItemsSales},
+		{"projectHistory", wordkey.HistoryProjectTitle}, {"users", wordkey.UsersTitle},
 	}
 	foldedMenu = []menuItem{
-		{"requests", translations.PermissionRequestsListTitle}, {"joinRequests", translations.JoinRequestsTitle}, {"items", translations.CategoriesItems}, {"columns", translations.ColumnsTitle},
-		{"paymentMethods", translations.PaymentMethodsTitle}, {"projectInfo", translations.ProjectInfoTitle},
-		{"myPermissions", translations.PermissionsMine}, {"documents", translations.DocumentsTitle}, {"vat", translations.VatTitle},
+		{"requests", wordkey.PermissionRequestsListTitle}, {"joinRequests", wordkey.JoinRequestsTitle}, {"items", wordkey.CategoriesItems}, {"columns", wordkey.ColumnsTitle},
+		{"paymentMethods", wordkey.PaymentMethodsTitle}, {"projectInfo", wordkey.ProjectInfoTitle},
+		{"myPermissions", wordkey.PermissionsMine}, {"documents", wordkey.DocumentsTitle}, {"vat", wordkey.VatTitle},
 	}
 	sideMenu = slices.Concat(dailyMenu, foldedMenu)
 )
@@ -101,7 +101,7 @@ func (p Page) TabRefusal(name string) string {
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); Notifications, from
 // the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321); Import a file and Retrieve, from More info
 // (the owner, 8 Dec 2026); Access existing project, from the project menu, and a join request, from Join requests (redix-api #202).
-var pageTabs = []menuItem{{"addEntry", translations.EntriesNew}, {"changeEntry", translations.EntriesEdit}, {"approvalHistory", translations.ApprovalsHistory}, {"registerProject", translations.ProjectsNew}, {"reconcile", translations.ReconciliationsEnterTitle}, {"accountHistory", translations.AccountsHistory}, {"itemReport", translations.ContractsItem}, {"periodicReport", translations.ReportsPeriodic}, {"myHistory", translations.HistoryMyTitle}, {"newUser", translations.UsersNew}, {"userPermissions", translations.PermissionsTitle}, {"permissionRequest", translations.PermissionRequestsTitle}, {"notifications", translations.NotificationsTitle}, {"registered", translations.RegisteredTitle}, {"loadFile", translations.ProjectsImportFile}, {"retrieve", translations.ProjectsRetrieve}, {"joinProject", translations.ProjectsJoin}, {"joinRequest", translations.JoinRequestTitle}}
+var pageTabs = []menuItem{{"addEntry", wordkey.EntriesNew}, {"changeEntry", wordkey.EntriesEdit}, {"approvalHistory", wordkey.ApprovalsHistory}, {"registerProject", wordkey.ProjectsNew}, {"reconcile", wordkey.ReconciliationsEnterTitle}, {"accountHistory", wordkey.AccountsHistory}, {"itemReport", wordkey.ContractsItem}, {"periodicReport", wordkey.ReportsPeriodic}, {"myHistory", wordkey.HistoryMyTitle}, {"newUser", wordkey.UsersNew}, {"userPermissions", wordkey.PermissionsTitle}, {"permissionRequest", wordkey.PermissionRequestsTitle}, {"notifications", wordkey.NotificationsTitle}, {"registered", wordkey.RegisteredTitle}, {"loadFile", wordkey.ProjectsImportFile}, {"retrieve", wordkey.ProjectsRetrieve}, {"joinProject", wordkey.ProjectsJoin}, {"joinRequest", wordkey.JoinRequestTitle}}
 
 // tabTitle is what an open tab is called: the name of the record a record tab shows, when it names one, otherwise its page's word.
 func (p Page) tabTitle(item menuItem) string {

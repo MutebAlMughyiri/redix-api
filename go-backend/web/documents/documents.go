@@ -20,7 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -129,7 +129,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p shell.Page) 
 	refusal, documentID := "", uuid.Nil
 	switch {
 	case shell.NoFileSent(err):
-		refusal = translations.DocumentsFileRequired
+		refusal = wordkey.DocumentsFileRequired
 	case err != nil:
 		shell.Failed(w, r, err)
 		return
@@ -155,7 +155,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		return
 	}
 	document, _ := shown.documentOf(documentID)
-	shell.Draw(w, r, http.StatusOK, documentPanel(p, shown, document, shell.Said{Notice: translations.DocumentsSaved}), shell.ContentBeside(p, "documents", documentsList(p, shown)))
+	shell.Draw(w, r, http.StatusOK, documentPanel(p, shown, document, shell.Said{Notice: wordkey.DocumentsSaved}), shell.ContentBeside(p, "documents", documentsList(p, shown)))
 }
 
 // removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed

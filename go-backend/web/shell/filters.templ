@@ -6,7 +6,7 @@ package shell
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // FilterPanel is a list's filters behind one «تصفية» button (the owner, 24 Nov 2026): the button says how many filters narrow the list and stands
@@ -14,7 +14,7 @@ import (
 // adds - Mine, the entry number. Everything chosen in it applies when it closes (FiltersTrigger).
 templ FilterPanel(p Page, id string, active int) {
 	<button id={ id } class={ "filter-button", templ.KV("on", active > 0) } type="button" popovertarget={ id + ".list" } style={ templ.SafeCSS(anchored("anchor-name", id)) }>
-		<span id={ id + ".label" }>{ p.Words.Of(translations.CommonFilter) }</span>
+		<span id={ id + ".label" }>{ p.Words.Of(wordkey.CommonFilter) }</span>
 		if active > 0 {
 			<span id={ id + ".count" } class="count">{ strconv.Itoa(active) }</span>
 		}
@@ -36,8 +36,8 @@ templ FilterGroup(p Page, f Filter) {
 			}
 			if f.Several {
 				<div class="list-foot">
-					<button id={ f.Id + ".all" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = true">{ p.Words.Of(translations.HistoryAll) }</button>
-					<button id={ f.Id + ".none" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = false">{ p.Words.Of(translations.FiltersNone) }</button>
+					<button id={ f.Id + ".all" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = true">{ p.Words.Of(wordkey.HistoryAll) }</button>
+					<button id={ f.Id + ".none" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = false">{ p.Words.Of(wordkey.FiltersNone) }</button>
 				</div>
 			}
 		</div>

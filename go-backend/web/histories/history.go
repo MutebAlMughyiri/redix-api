@@ -24,7 +24,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -77,8 +77,8 @@ func (h history) more() shell.NextMark {
 // personFilter is a history's person filter as the approved design draws it (redix-api #183): everyone, then each member, the one query holds
 // chosen.
 func (h history) personFilter(p shell.Page) shell.Filter {
-	people := shell.Filter{Id: h.name + ".personChoice", Label: translations.HistoryPerson, Choices: []shell.FilterChoice{{Id: h.name + ".personChoice.option.none", Name: "by",
-		Word: p.Words.Of(translations.HistoryAll), Chosen: h.query.Get("by") == ""}}}
+	people := shell.Filter{Id: h.name + ".personChoice", Label: wordkey.HistoryPerson, Choices: []shell.FilterChoice{{Id: h.name + ".personChoice.option.none", Name: "by",
+		Word: p.Words.Of(wordkey.HistoryAll), Chosen: h.query.Get("by") == ""}}}
 	for _, member := range h.members {
 		people.Choices = append(people.Choices, shell.FilterChoice{Id: h.name + ".person." + member.ID.String(), Name: "by", Value: member.ID.String(), Word: member.DisplayName,
 			Chosen: member.ID.String() == h.query.Get("by")})
@@ -89,7 +89,7 @@ func (h history) personFilter(p shell.Page) shell.Filter {
 // kindFilter is a history's kind filter as the approved design draws it (redix-api #183): every kind, then each of kinds, the one query holds
 // chosen.
 func (h history) kindFilter(p shell.Page, kinds []histories.HistoryArea) shell.Filter {
-	areas := shell.Filter{Id: h.name + ".kindChoice", Label: translations.HistoryKind, Choices: []shell.FilterChoice{{Id: h.name + ".all", Name: "area", Word: p.Words.Of(translations.HistoryAll),
+	areas := shell.Filter{Id: h.name + ".kindChoice", Label: wordkey.HistoryKind, Choices: []shell.FilterChoice{{Id: h.name + ".all", Name: "area", Word: p.Words.Of(wordkey.HistoryAll),
 		Chosen: h.query.Get("area") == ""}}}
 	for _, area := range kinds {
 		kind := area.Name()
@@ -102,7 +102,7 @@ func (h history) kindFilter(p shell.Page, kinds []histories.HistoryArea) shell.F
 // when is who did a line and when, in the project's time, as the app's line says it: an approval says who approved it.
 func (h history) when(p shell.Page, by string, approved bool, at moment.Moment) string {
 	if approved {
-		by = p.Words.Of(translations.HistoryApprovedBy, by)
+		by = p.Words.Of(wordkey.HistoryApprovedBy, by)
 	}
 	return shell.PartsLine(by, shell.MomentText(at, h.location))
 }
@@ -136,9 +136,9 @@ func (s site) approvalHistoryOf(ctx context.Context, p shell.Page, query url.Val
 		return history{}, err
 	}
 	for _, line := range lines {
-		key := translations.HistoryEntryApproved
+		key := wordkey.HistoryEntryApproved
 		if !line.IsApproved() {
-			key = translations.HistoryEntryRejected
+			key = wordkey.HistoryEntryRejected
 		}
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: p.Words.Of(key, shell.PartsLine(line.Table, line.Party, statement.Money(line.Amount)), line.Reason),
 			who: shown.when(p, line.By, line.IsApproved(), line.At)})
@@ -171,16 +171,16 @@ func accountLineValues(p shell.Page, line histories.AccountLine) []string {
 	money := statement.Money(line.Amount)
 	switch line.Kind {
 	case histories.AccountChanged:
-		return []string{line.Account, p.Words.Of(translations.HistoryNameWas, line.NameWas)}
+		return []string{line.Account, p.Words.Of(wordkey.HistoryNameWas, line.NameWas)}
 	case histories.AccountCustodianChanged:
 		if line.Custodian == "" {
-			return []string{line.Account, p.Words.Of(translations.AccountsNoCustodian)}
+			return []string{line.Account, p.Words.Of(wordkey.AccountsNoCustodian)}
 		}
 		return []string{line.Account, line.Custodian}
 	case histories.AccountTransfer:
 		return []string{money, line.Account, line.OtherAccount}
 	case histories.AccountEntryIn, histories.AccountEntryOut:
-		return []string{p.Words.Of(shell.EntryKinds[line.EntryKind]), money, line.Account}
+		return []string{p.Words.Of(line.EntryKind.Word()), money, line.Account}
 	case histories.AccountCheck:
 		return []string{money}
 	}
@@ -225,10 +225,10 @@ func projectLineText(p shell.Page, line histories.ProjectLine, location *time.Lo
 		about = shell.MomentText(moment.Moment{Time: at}, location)
 	}
 	if line.NameWas != "" {
-		nameWas = p.Words.Of(translations.HistoryNameWas, line.NameWas)
+		nameWas = p.Words.Of(wordkey.HistoryNameWas, line.NameWas)
 	}
 	if line.From != "" {
-		fromTo = p.Words.Of(translations.HistoryFromTo, line.From, line.To)
+		fromTo = p.Words.Of(wordkey.HistoryFromTo, line.From, line.To)
 	}
 	if line.Amount != 0 {
 		amount = statement.Money(line.Amount)
@@ -273,7 +273,7 @@ func (s site) approvalHistoryTab(r *http.Request, p shell.Page) (templ.Component
 // approvalKindFilter is the approval history's kind filter as the approved design draws it (redix-api #183): everything, purchases and
 // contractor payments, the one query holds chosen.
 func approvalKindFilter(p shell.Page, shown history) shell.Filter {
-	kinds := shell.Filter{Id: "approvalHistory.kindChoice", Label: translations.EntriesKind, Choices: []shell.FilterChoice{{Id: "approvalHistory.all", Name: "kind", Word: p.Words.Of(translations.HistoryAll),
+	kinds := shell.Filter{Id: "approvalHistory.kindChoice", Label: wordkey.EntriesKind, Choices: []shell.FilterChoice{{Id: "approvalHistory.all", Name: "kind", Word: p.Words.Of(wordkey.HistoryAll),
 		Chosen: shown.query.Get("kind") == ""}}}
 	for _, filter := range entries.ApprovalsFilters[1:] {
 		kind := filter.Kind().Name()
@@ -286,8 +286,8 @@ func approvalKindFilter(p shell.Page, shown history) shell.Filter {
 // accountFilter is the account history's account filter as the approved design draws it (redix-api #183): every account, then each, the one
 // shown's query holds chosen.
 func (shown history) accountFilter(p shell.Page, listed []accounts.View) shell.Filter {
-	all := shell.Filter{Id: "accountHistory.accountChoice", Label: translations.ExpensesAccount, Choices: []shell.FilterChoice{{Id: "accountHistory.accountChoice.option.none", Name: "account",
-		Word: p.Words.Of(translations.HistoryAll), Chosen: shown.query.Get("account") == ""}}}
+	all := shell.Filter{Id: "accountHistory.accountChoice", Label: wordkey.ExpensesAccount, Choices: []shell.FilterChoice{{Id: "accountHistory.accountChoice.option.none", Name: "account",
+		Word: p.Words.Of(wordkey.HistoryAll), Chosen: shown.query.Get("account") == ""}}}
 	for _, account := range listed {
 		all.Choices = append(all.Choices, shell.FilterChoice{Id: "accountHistory.account." + account.ID.String(), Name: "account", Value: account.ID.String(), Word: account.Name,
 			Chosen: account.ID.String() == shown.query.Get("account")})

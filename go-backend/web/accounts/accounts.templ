@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -22,14 +22,14 @@ import (
 // actual total and their difference, or that nothing was counted yet - then the accounts grouped by type, each with its line and balance.
 templ accountsList(p shell.Page, shown accountsShown) {
 	<div class="view-head">
-		<h2 id="accounts.title">{ p.Words.Of(translations.AccountsTitle) }</h2>
+		<h2 id="accounts.title">{ p.Words.Of(wordkey.AccountsTitle) }</h2>
 		<span id="accounts.actions" class="head-actions">
 			@accountsHeadActions(p, shown)
 		</span>
 	</div>
 	@reconciliationCard(p, shown.latest, shown.location)
 	if len(shown.accounts) == 0 {
-		<p id="accounts.empty" class="empty">{ p.Words.Of(translations.AccountsEmpty) }</p>
+		<p id="accounts.empty" class="empty">{ p.Words.Of(wordkey.AccountsEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="accounts.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
@@ -57,7 +57,7 @@ templ accountsHeadActions(p shell.Page, shown accountsShown) {
 		{ shell.Gray(p.Refusal(access.AddAccounts))... }
 		hx-get="/details/account/new"
 		hx-target="[id='web.details']"
-	>{ p.Words.Of(translations.AccountsNew) }</button>
+	>{ p.Words.Of(wordkey.AccountsNew) }</button>
 	<button
 		id="accounts.transfer"
 		class="quiet-button"
@@ -65,7 +65,7 @@ templ accountsHeadActions(p shell.Page, shown accountsShown) {
 		{ shell.Gray(transferRefusal(p, shown))... }
 		hx-get="/details/transfer"
 		hx-target="[id='web.details']"
-	>{ p.Words.Of(translations.TransfersButton) }</button>
+	>{ p.Words.Of(wordkey.TransfersButton) }</button>
 	<button
 		id="accounts.update"
 		class="quiet-button"
@@ -73,8 +73,8 @@ templ accountsHeadActions(p shell.Page, shown accountsShown) {
 		{ shell.Gray(p.WholeRefusal(access.ReconcileAccounts))... }
 		hx-get="/tab/reconcile"
 		hx-target="[id='web.content']"
-	>{ p.Words.Of(translations.AccountsReconcile) }</button>
-	<button id="accounts.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeAccountHistory))... } hx-get="/tab/accountHistory" hx-target="[id='web.content']">{ p.Words.Of(translations.AccountsHistory) }</button>
+	>{ p.Words.Of(wordkey.AccountsReconcile) }</button>
+	<button id="accounts.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeAccountHistory))... } hx-get="/tab/accountHistory" hx-target="[id='web.content']">{ p.Words.Of(wordkey.AccountsHistory) }</button>
 }
 
 // accountRow is an account on the list: its name and line, and its balance; an action's answer carries it out of band.
@@ -108,22 +108,22 @@ templ accountBeside(p shell.Page, shown accountsShown, account accounts.View) {
 templ reconciliationCard(p shell.Page, latest accounts.Reconciliation, location *time.Location) {
 	<section id="reconciliation.card" class="card reconciliation">
 		<dl class="facts">
-			<dt id="reconciliation.surplus.label">{ p.Words.Of(translations.ReconciliationsSurplus) }</dt>
+			<dt id="reconciliation.surplus.label">{ p.Words.Of(wordkey.ReconciliationsSurplus) }</dt>
 			<dd id="reconciliation.surplus" class="money">{ shell.Money(latest.Surplus) }</dd>
 			if !latest.At.IsZero() {
-				<dt id="reconciliation.actualTotal.label">{ p.Words.Of(translations.ReconciliationsActualTotal) }</dt>
+				<dt id="reconciliation.actualTotal.label">{ p.Words.Of(wordkey.ReconciliationsActualTotal) }</dt>
 				<dd id="reconciliation.actualTotal" class="money">{ shell.Money(latest.ActualTotal) }</dd>
-				<dt id="reconciliation.difference.label">{ p.Words.Of(translations.ReconciliationsDifference) }</dt>
+				<dt id="reconciliation.difference.label">{ p.Words.Of(wordkey.ReconciliationsDifference) }</dt>
 				<dd id="reconciliation.difference" class={ "money", templ.KV("refused", latest.Difference != 0) }>{ shell.Money(latest.Difference) }</dd>
 			}
 		</dl>
 		if latest.At.IsZero() {
-			<p id="reconciliation.never" class="hint">{ p.Words.Of(translations.ReconciliationsNever) }</p>
+			<p id="reconciliation.never" class="hint">{ p.Words.Of(wordkey.ReconciliationsNever) }</p>
 		} else {
 			if latest.Difference != 0 {
-				<p id="reconciliation.differenceExplain" class="hint">{ p.Words.Of(translations.ReconciliationsDifferenceExplain) }</p>
+				<p id="reconciliation.differenceExplain" class="hint">{ p.Words.Of(wordkey.ReconciliationsDifferenceExplain) }</p>
 			}
-			<p id="reconciliation.lastUpdated" class="hint">{ shell.Labelled(p.Words.Of(translations.ReconciliationsLastUpdated), shell.DayText(latest.At, location)) }</p>
+			<p id="reconciliation.lastUpdated" class="hint">{ shell.Labelled(p.Words.Of(wordkey.ReconciliationsLastUpdated), shell.DayText(latest.At, location)) }</p>
 		}
 	</section>
 }
@@ -133,42 +133,42 @@ templ reconciliationCard(p shell.Page, latest accounts.Reconciliation, location 
 // and what shown says.
 templ accountPanel(p shell.Page, shown accountsShown, account accounts.View, said shell.Said) {
 	@shell.PanelHead(p, "account", account.Name) {
-		<button id="accounts.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditAccounts))... } hx-get={ "/details/account/" + account.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(translations.AccountsEdit) }</button>
+		<button id="accounts.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditAccounts))... } hx-get={ "/details/account/" + account.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.AccountsEdit) }</button>
 		if account.IsActive {
-			<button id="accounts.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableAccounts))... } hx-post={ "/account/" + account.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.AccountsDisable) }</button>
+			<button id="accounts.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableAccounts))... } hx-post={ "/account/" + account.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.AccountsDisable) }</button>
 		} else {
-			<button id="accounts.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableAccounts))... } hx-post={ "/account/" + account.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(translations.AccountsEnable) }</button>
+			<button id="accounts.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableAccounts))... } hx-post={ "/account/" + account.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.AccountsEnable) }</button>
 		}
 		<button
 			id="accounts.delete"
 			class="quiet-button"
 			type="button"
-			{ shell.Gray(cmp.Or(p.Refusal(access.DeleteAccounts), shell.InUse(p, account.IsUsed, translations.AccountsAccountInUse)))... }
+			{ shell.Gray(cmp.Or(p.Refusal(access.DeleteAccounts), shell.InUse(p, account.IsUsed, wordkey.AccountsAccountInUse)))... }
 			hx-get={ "/details/account/" + account.ID.String() + "?asking=delete" }
 			hx-target="[id='web.details']"
-		>{ p.Words.Of(translations.AccountsDelete) }</button>
+		>{ p.Words.Of(wordkey.AccountsDelete) }</button>
 	}
 	<dl class="facts">
-		<dt id="account.type.label">{ p.Words.Of(translations.AccountsType) }</dt>
+		<dt id="account.type.label">{ p.Words.Of(wordkey.AccountsType) }</dt>
 		<dd id="account.type">{ p.Words.Of(groupOf(account).Word()) }</dd>
 		if account.CustodianName != "" {
-			<dt id="account.custodian.label">{ p.Words.Of(translations.AccountsCustodian) }</dt>
+			<dt id="account.custodian.label">{ p.Words.Of(wordkey.AccountsCustodian) }</dt>
 			<dd id="account.custodian">{ account.CustodianName }</dd>
 		}
-		<dt id="account.balance.label">{ p.Words.Of(translations.ExpensesAmount) }</dt>
+		<dt id="account.balance.label">{ p.Words.Of(wordkey.ExpensesAmount) }</dt>
 		<dd id="account.balance" class="money">{ shell.Money(account.Balance) }</dd>
 	</dl>
 	<p id="account.details" class="hint details-foot">{ shown.details(p, account) }</p>
 	@shell.PanelSaid(p, "account", said)
 	if said.Asking == "delete" && p.Refusal(access.DeleteAccounts) == "" && !account.IsUsed {
 		<div id="account.ask" class="details-say ask">
-			<span id="account.askQuestion">{ p.Words.Of(translations.AccountsDeleteQuestion) + " " + p.Words.Of(translations.AccountsDeleteCannotUndo) }</span>
-			<button id="account.deleteConfirm" class="primary small danger" type="button" hx-post={ "/account/" + account.ID.String() + "/delete" } hx-target="[id='web.details']">{ p.Words.Of(translations.AccountsDelete) }</button>
-			<button id="account.deleteCancel" class="quiet-button" type="button" hx-get={ "/details/account/" + account.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+			<span id="account.askQuestion">{ p.Words.Of(wordkey.AccountsDeleteQuestion) + " " + p.Words.Of(wordkey.AccountsDeleteCannotUndo) }</span>
+			<button id="account.deleteConfirm" class="primary small danger" type="button" hx-post={ "/account/" + account.ID.String() + "/delete" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.AccountsDelete) }</button>
+			<button id="account.deleteCancel" class="quiet-button" type="button" hx-get={ "/details/account/" + account.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(wordkey.CommonCancel) }</button>
 		</div>
 	} else if p.Refusal(access.DeleteAccounts) == "" {
 		if account.IsUsed {
-			<p id="accounts.deleteReason" class="hint details-say">{ p.Words.Of(translations.AccountsAccountInUse) }</p>
+			<p id="accounts.deleteReason" class="hint details-say">{ p.Words.Of(wordkey.AccountsAccountInUse) }</p>
 		}
 	}
 }
@@ -183,7 +183,7 @@ templ accountGone(p shell.Page, accountID uuid.UUID, shown shell.Said) {
 // accountForm is New account or Edit in the details panel, as the app's account dialog asks it: the name; the type, for a new one only; who
 // holds it, among the project's members - a cash custody needs one -; and why it could not be kept.
 templ accountForm(p shell.Page, editing accounts.View, typed accountTyped, members []store.MembersRow, refusal string) {
-	@shell.PanelHead(p, "account", shell.FormTitle(p, editing.ID == uuid.Nil, translations.AccountsNew, translations.AccountsEdit))
+	@shell.PanelHead(p, "account", shell.FormTitle(p, editing.ID == uuid.Nil, wordkey.AccountsNew, wordkey.AccountsEdit))
 	<form
 		id="account.form"
 		class="details-form"
@@ -195,21 +195,21 @@ templ accountForm(p shell.Page, editing accounts.View, typed accountTyped, membe
 		hx-target="[id='web.details']"
 	>
 		<div class="field">
-			<label id="accounts.accountName.label" for="accounts.accountName">{ p.Words.Of(translations.AccountsName) }</label>
+			<label id="accounts.accountName.label" for="accounts.accountName">{ p.Words.Of(wordkey.AccountsName) }</label>
 			<input id="accounts.accountName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } autofocus/>
 		</div>
 		if editing.ID == uuid.Nil {
 			<fieldset id="accounts.typeChoice" class="picks">
-				<legend id="accounts.typeHeading">{ p.Words.Of(translations.AccountsType) }</legend>
+				<legend id="accounts.typeHeading">{ p.Words.Of(wordkey.AccountsType) }</legend>
 				for _, group := range accountGroups {
 					<label id={ "accounts.type." + group.Name() } class="pick"><input id={ "accounts.type." + group.Name() + ".input" } type="radio" name="type" value={ group.Name() } checked?={ typed.kind == group.Name() }/>{ p.Words.Of(group.Word()) }</label>
 				}
 			</fieldset>
 		}
 		<div class="field">
-			<label id="accounts.custodian.label" for="accounts.custodian">{ p.Words.Of(translations.AccountsCustodian) }</label>
+			<label id="accounts.custodian.label" for="accounts.custodian">{ p.Words.Of(wordkey.AccountsCustodian) }</label>
 			<select id="accounts.custodian" name="custodian">
-				<option id="accounts.custodian.option.none" value="">{ p.Words.Of(translations.AccountsNoCustodian) }</option>
+				<option id="accounts.custodian.option.none" value="">{ p.Words.Of(wordkey.AccountsNoCustodian) }</option>
 				for _, member := range members {
 					<option id={ "accounts.custodian.option." + member.ID.String() } value={ member.ID.String() } selected?={ member.ID == typed.custodian }>{ member.DisplayName }</option>
 				}
@@ -217,7 +217,7 @@ templ accountForm(p shell.Page, editing accounts.View, typed accountTyped, membe
 		</div>
 		@shell.RefusalLine(p, "account.refusal", refusal)
 		<span id="account.actions" class="details-actions">
-			<button id="account.save" class="primary small" type="submit">{ p.Words.Of(translations.AccountsSave) }</button>
+			<button id="account.save" class="primary small" type="submit">{ p.Words.Of(wordkey.AccountsSave) }</button>
 		</span>
 	</form>
 }
@@ -225,22 +225,22 @@ templ accountForm(p shell.Page, editing accounts.View, typed accountTyped, membe
 // transferForm is Transfer in the details panel, as the app's transfer dialog asks it: from which active account - its balance now under it -,
 // to which, the amount, the date and notes, and why it could not be made.
 templ transferForm(p shell.Page, shown accountsShown, typed transferTyped, refusal string) {
-	@shell.PanelHead(p, "transfer", p.Words.Of(translations.TransfersTitle))
+	@shell.PanelHead(p, "transfer", p.Words.Of(wordkey.TransfersTitle))
 	<form id="transfer.form" class="details-form" hx-post="/transfer" hx-target="[id='web.details']">
 		<input id="transfer.id" name="id" type="hidden" value={ typed.id.String() }/>
 		<div class="field">
-			<label id="transfer.from.label" for="transfer.from">{ p.Words.Of(translations.TransfersFrom) }</label>
+			<label id="transfer.from.label" for="transfer.from">{ p.Words.Of(wordkey.TransfersFrom) }</label>
 			<select id="transfer.from" name="from" hx-get="/details/transfer" hx-include="closest form" hx-target="[id='web.details']">
 				for _, account := range shown.active() {
 					<option id={ "transfer.from.option." + account.ID.String() } value={ account.ID.String() } selected?={ account.ID == typed.from }>{ account.Name }</option>
 				}
 			</select>
 			if from, found := shown.accountOf(typed.from); found {
-				<small id="transfer.balanceNow" class="hint">{ p.Words.Of(translations.TransfersBalanceNow, shell.Money(from.Balance)) }</small>
+				<small id="transfer.balanceNow" class="hint">{ p.Words.Of(wordkey.TransfersBalanceNow, shell.Money(from.Balance)) }</small>
 			}
 		</div>
 		<div class="field">
-			<label id="transfer.to.label" for="transfer.to">{ p.Words.Of(translations.TransfersTo) }</label>
+			<label id="transfer.to.label" for="transfer.to">{ p.Words.Of(wordkey.TransfersTo) }</label>
 			<select id="transfer.to" name="to">
 				for _, account := range shown.active() {
 					if account.ID != typed.from {
@@ -250,20 +250,20 @@ templ transferForm(p shell.Page, shown accountsShown, typed transferTyped, refus
 			</select>
 		</div>
 		<div class="field">
-			<label id="transfer.amount.label" for="transfer.amount">{ p.Words.Of(translations.TransfersAmount) }</label>
+			<label id="transfer.amount.label" for="transfer.amount">{ p.Words.Of(wordkey.TransfersAmount) }</label>
 			<input id="transfer.amount" name="amount" { shell.MoneyField(false)... } required value={ typed.amount }/>
 		</div>
 		<div class="field">
-			<label id="transfer.date.label" for="transfer.date">{ p.Words.Of(translations.TransfersDate) }</label>
+			<label id="transfer.date.label" for="transfer.date">{ p.Words.Of(wordkey.TransfersDate) }</label>
 			<input id="transfer.date" name="date" type="date" required min={ typed.days.First } max={ typed.days.Last } value={ typed.date }/>
 		</div>
 		<div class="field">
-			<label id="transfer.notes.label" for="transfer.notes">{ p.Words.Of(translations.TransfersNotes) }</label>
+			<label id="transfer.notes.label" for="transfer.notes">{ p.Words.Of(wordkey.TransfersNotes) }</label>
 			<textarea id="transfer.notes" name="notes" maxlength={ strconv.Itoa(accounts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
 		@shell.RefusalLine(p, "transfer.refusal", refusal)
 		<span id="transfer.actions" class="details-actions">
-			<button id="transfer.save" class="primary small" type="submit">{ p.Words.Of(translations.TransfersSave) }</button>
+			<button id="transfer.save" class="primary small" type="submit">{ p.Words.Of(wordkey.TransfersSave) }</button>
 		</span>
 	</form>
 }

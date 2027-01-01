@@ -14,7 +14,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -88,6 +88,6 @@ func (s site) register(w http.ResponseWriter, r *http.Request, p shell.Page) {
 		shell.Failed(w, r, err)
 		return
 	}
-	p.Notice = shell.PartsLine(typed.name, p.Words.Of(translations.ProjectsPending))
+	p.Notice = shell.PartsLine(typed.name, p.Words.Of(wordkey.ProjectsPending))
 	shell.Draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering()), shell.ProjectMenuBeside(p))
 }

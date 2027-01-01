@@ -15,7 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -27,7 +27,7 @@ func transferRefusal(p shell.Page, shown accountsShown) string {
 	if refusal := p.Refusal(access.TransferMoney); refusal != "" || len(shown.active()) > 1 {
 		return refusal
 	}
-	return p.Words.Of(translations.TransfersNeedsTwoAccounts)
+	return p.Words.Of(wordkey.TransfersNeedsTwoAccounts)
 }
 
 // transferTyped is Transfer's form as typed: the transfer's id, made when the form is first drawn so a second press lands once (findings row

@@ -17,7 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -46,7 +46,7 @@ func (s methodsShown) paysFromLine(p shell.Page, method paymentmethods.PaymentMe
 			names = append(names, account.Name)
 		}
 	}
-	return shell.Labelled(p.Words.Of(translations.PaymentMethodsPaysFrom), strings.Join(names, p.Words.Of(translations.CommonListSeparator)))
+	return shell.Labelled(p.Words.Of(wordkey.PaymentMethodsPaysFrom), strings.Join(names, p.Words.Of(wordkey.CommonListSeparator)))
 }
 
 // methodsOf is Payment methods, read through the rules the app's routes answer (paymentmethods.MethodsOf, accounts.ListOf). The error is the

@@ -19,7 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -199,12 +199,12 @@ func (s site) savedForm(r *http.Request, p shell.Page, form entryForm, row entri
 		form.editing = row
 		form.typed.Set("lastChange", strconv.FormatInt(lastChange, 10))
 	}
-	form.said = shell.Said{Notice: translations.ExpensesSaved}
+	form.said = shell.Said{Notice: wordkey.ExpensesSaved}
 	if send {
-		form.said.Notice = translations.ExpensesSent
+		form.said.Notice = wordkey.ExpensesSent
 	}
 	if overrun {
-		form.said.Notice = translations.ContractorPaymentsSavedOverrun
+		form.said.Notice = wordkey.ContractorPaymentsSavedOverrun
 	}
 	return form, nil
 }
@@ -258,5 +258,5 @@ func AddEntryOn(p shell.Page, c changes.Change, scope Scope) (Button, error) {
 	for _, side := range scope.Sides {
 		refusal = p.Lacking(entries.RecordedOn(side))
 	}
-	return Button{refusal: cmp.Or(refusal, p.Words.Of(translations.CategoriesDisabled))}, err
+	return Button{refusal: cmp.Or(refusal, p.Words.Of(wordkey.CategoriesDisabled))}, err
 }

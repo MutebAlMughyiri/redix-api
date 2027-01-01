@@ -7,7 +7,7 @@ import (
 	"net/url"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // ContractFilter is one of Contracts' filters (UC-020, redix-api #235 D7): every contract, those past their value, or those with none.
@@ -27,9 +27,9 @@ var filterFacts = [...]struct {
 	word  string
 	keeps func(View) bool
 }{
-	FilterAll:     {translations.ContractsFilterAll, func(View) bool { return true }},
-	FilterOverrun: {translations.ContractsFilterOverrun, func(view View) bool { return view.IsOverrun }},
-	FilterNoValue: {translations.ContractsFilterNoValue, func(view View) bool { return view.HasNoValue }},
+	FilterAll:     {wordkey.ContractsFilterAll, func(View) bool { return true }},
+	FilterOverrun: {wordkey.ContractsFilterOverrun, func(view View) bool { return view.IsOverrun }},
+	FilterNoValue: {wordkey.ContractsFilterNoValue, func(view View) bool { return view.HasNoValue }},
 }
 
 // Filters are Contracts' filters, in the app's order.

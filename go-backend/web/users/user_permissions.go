@@ -17,7 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -56,9 +56,9 @@ func (s userPermissionsShown) tick(permission access.Permission) templ.Attribute
 
 // tablesHint is what the tables' heading says under it: what ticking does, and why a gray tick cannot change (#184 D2).
 func (s userPermissionsShown) tablesHint(p shell.Page) string {
-	hint := p.Words.Of(translations.UsersTablesHint)
+	hint := p.Words.Of(wordkey.UsersTablesHint)
 	if s.holds(access.TickTables) {
-		hint = shell.PartsLine(hint, p.Words.Of(translations.PermissionsManagerSeesEveryTable))
+		hint = shell.PartsLine(hint, p.Words.Of(wordkey.PermissionsManagerSeesEveryTable))
 	}
 	return hint
 }

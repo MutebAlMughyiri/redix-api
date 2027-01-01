@@ -6,7 +6,7 @@ package shell
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // SearchToggle is a page's «بحث» with the web's arrow, among its head's buttons: down while the search is folded, up while it shows; `/` clicks it
@@ -17,11 +17,11 @@ templ SearchToggle(p Page, id, path string) {
 		class="quiet-button search-toggle"
 		type="button"
 		aria-expanded={ strconv.FormatBool(p.Searching) }
-		data-tip={ p.shortcut(translations.CommonSearch, "/") }
+		data-tip={ p.shortcut(wordkey.CommonSearch, "/") }
 		hx-get={ searchAddress(path, p.Searching) }
 		hx-target="[id='web.content']"
 	>
-		{ p.Words.Of(translations.CommonSearch) }
+		{ p.Words.Of(wordkey.CommonSearch) }
 		<span id={ id + ".arrow" } class="arrow" aria-hidden="true">{ Arrow }</span>
 	</button>
 }
@@ -30,5 +30,5 @@ templ SearchToggle(p Page, id, path string) {
 // search in the list titled by titleKey, holding text and focused as the search opens (#180). id is the list's own, as its page's ids start.
 templ SearchField(p Page, id, titleKey, text string) {
 	<input id={ id + ".searchOn" } type="hidden" name="search" value="on"/>
-	<input id={ id + ".search" } class="search" autofocus?={ p.SearchOpened } type="search" name="text" placeholder={ p.Words.Of(translations.CommonSearchIn, p.Words.Of(titleKey)) } aria-label={ p.Words.Of(translations.CommonSearchIn, p.Words.Of(titleKey)) } value={ text }/>
+	<input id={ id + ".search" } class="search" autofocus?={ p.SearchOpened } type="search" name="text" placeholder={ p.Words.Of(wordkey.CommonSearchIn, p.Words.Of(titleKey)) } aria-label={ p.Words.Of(wordkey.CommonSearchIn, p.Words.Of(titleKey)) } value={ text }/>
 }

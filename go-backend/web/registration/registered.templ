@@ -8,7 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -16,13 +16,13 @@ import (
 // units, who registered it and their email and mobile, its description, with Approve and Reject; why a decision was refused.
 templ registeredList(p shell.Page, waiting []projects.RegisteredView, next shell.NextMark, said shell.Said) {
 	<div class="view-head">
-		<h2 id="registered.title">{ p.Words.Of(translations.RegisteredTitle) }</h2>
+		<h2 id="registered.title">{ p.Words.Of(wordkey.RegisteredTitle) }</h2>
 	</div>
 	if said.Refusal != "" {
 		<p id="registered.refusal" class="refusal" role="alert">{ p.Words.Of(said.Refusal) }</p>
 	}
 	if len(waiting) == 0 {
-		<p id="registered.empty" class="empty">{ p.Words.Of(translations.RegisteredEmpty) }</p>
+		<p id="registered.empty" class="empty">{ p.Words.Of(wordkey.RegisteredEmpty) }</p>
 	} else {
 		<ul id="registered.rows" class="request-list">
 			@registeredRows(p, waiting)
@@ -42,8 +42,8 @@ templ registeredRows(p shell.Page, waiting []projects.RegisteredView) {
 				<p id={ "registered.description." + project.ID.String() } class="lines">{ project.Description }</p>
 			}
 			<span id={ "registered.actions." + project.ID.String() } class="details-actions">
-				<button id={ "registered.approve." + project.ID.String() } class="quiet-button" type="button" hx-post={ "/registered/" + project.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.Words.Of(translations.RegisteredApprove) }</button>
-				<button id={ "registered.reject." + project.ID.String() } class="quiet-button" type="button" hx-get={ "/details/registered/" + project.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.Words.Of(translations.RegisteredReject) }</button>
+				<button id={ "registered.approve." + project.ID.String() } class="quiet-button" type="button" hx-post={ "/registered/" + project.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.Words.Of(wordkey.RegisteredApprove) }</button>
+				<button id={ "registered.reject." + project.ID.String() } class="quiet-button" type="button" hx-get={ "/details/registered/" + project.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.RegisteredReject) }</button>
 			</span>
 		</li>
 	}
@@ -52,16 +52,16 @@ templ registeredRows(p shell.Page, waiting []projects.RegisteredView) {
 // rejectProjectForm is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason; why it
 // could not be kept.
 templ rejectProjectForm(p shell.Page, project projects.RegisteredView, reason, refusal string) {
-	@shell.PanelHead(p, "registered.reject", p.Words.Of(translations.RegisteredReject))
+	@shell.PanelHead(p, "registered.reject", p.Words.Of(wordkey.RegisteredReject))
 	<form id="registered.rejectForm" class="details-form" hx-post={ "/registered/" + project.ID.String() + "/reject" } hx-target="[id='web.details']">
 		<p id="registered.about" class="hint">{ project.Name }</p>
 		<div class="field">
-			<label id="registered.reason.label" for="registered.reason">{ p.Words.Of(translations.RegisteredReason) }</label>
+			<label id="registered.reason.label" for="registered.reason">{ p.Words.Of(wordkey.RegisteredReason) }</label>
 			<textarea id="registered.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(naming.ReasonMaxLength) } autofocus>{ reason }</textarea>
 		</div>
 		@shell.RefusalLine(p, "registered.rejectRefusal", refusal)
 		<span id="registered.rejectActions" class="details-actions">
-			<button id="registered.rejectSend" class="primary small" type="submit">{ p.Words.Of(translations.RegisteredReject) }</button>
+			<button id="registered.rejectSend" class="primary small" type="submit">{ p.Words.Of(wordkey.RegisteredReject) }</button>
 		</span>
 	</form>
 }

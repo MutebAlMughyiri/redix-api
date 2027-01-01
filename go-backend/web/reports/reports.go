@@ -15,7 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -40,9 +40,9 @@ func (s reportsShown) waitingCount() string {
 func (s reportsShown) balancesLine(p shell.Page) string {
 	latest := s.next.Reconciliation
 	if latest.At.IsZero() {
-		return p.Words.Of(translations.ReconciliationsNever)
+		return p.Words.Of(wordkey.ReconciliationsNever)
 	}
-	return p.Words.Of(translations.ReportsIssueBalances, shell.DayText(latest.At, s.location), shell.Money(latest.ActualTotal), shell.Money(latest.Difference))
+	return p.Words.Of(wordkey.ReportsIssueBalances, shell.DayText(latest.At, s.location), shell.Money(latest.ActualTotal), shell.Money(latest.Difference))
 }
 
 // reportsOf is Reports for p's caller with the page of the reports issued query asks, through the rules the app's routes answer (reports.Issued,
@@ -96,7 +96,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request, p shell.Page) 
 	}
 	shown := shell.Said{Refusal: refusal}
 	if refusal == "" {
-		shown.Notice = translations.ReportsIssued
+		shown.Notice = wordkey.ReportsIssued
 	}
 	listed, err := s.reportsOf(r.Context(), p, shown, nil)
 	if err != nil {

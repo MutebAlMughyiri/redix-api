@@ -8,7 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // ApprovalsFilter is one of Approvals' filters (redix-api #183, #235 D7): everything that waits, the purchases, or the contractor payments.
@@ -29,9 +29,9 @@ var approvalsFilterFacts = [...]struct {
 	kind       ledger.Kind
 	keepsEvery bool
 }{
-	ApprovalsAll:                {word: translations.ApprovalsAll, keepsEvery: true},
-	ApprovalsPurchases:          {word: translations.ApprovalsPurchases, kind: ledger.Purchase},
-	ApprovalsContractorPayments: {word: translations.ApprovalsContractorPayments, kind: ledger.ContractorPayment},
+	ApprovalsAll:                {word: wordkey.ApprovalsAll, keepsEvery: true},
+	ApprovalsPurchases:          {word: wordkey.ApprovalsPurchases, kind: ledger.Purchase},
+	ApprovalsContractorPayments: {word: wordkey.ApprovalsContractorPayments, kind: ledger.ContractorPayment},
 }
 
 // ApprovalsFilters are Approvals' filters, in the app's order.

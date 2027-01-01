@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // theme is an appearance Settings offers, as the app's (#175 D1): the system's, light or dark.
@@ -23,8 +23,8 @@ const (
 var themeNames = web.Enum{"system", "light", "dark"}
 
 // themeWords is each appearance's word, as the app's segments name them.
-var themeWords = [...]string{themeSystem: translations.SharedSettingsThemeSystem, themeLight: translations.SharedSettingsThemeLight,
-	themeDark: translations.SharedSettingsThemeDark}
+var themeWords = [...]string{themeSystem: wordkey.SharedSettingsThemeSystem, themeLight: wordkey.SharedSettingsThemeLight,
+	themeDark: wordkey.SharedSettingsThemeDark}
 
 // themes are the appearances Settings offers, in the app's order.
 var themes = []theme{themeSystem, themeLight, themeDark}

@@ -16,7 +16,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -51,7 +51,7 @@ func (s site) askToJoin(w http.ResponseWriter, r *http.Request, p shell.Page) {
 	case refusal != "":
 		shell.Draw(w, r, http.StatusOK, joinProjectPage(p, typed, refusal))
 	default:
-		p.Notice = p.Words.Of(translations.JoinProjectSent)
+		p.Notice = p.Words.Of(wordkey.JoinProjectSent)
 		shell.Draw(w, r, http.StatusOK, joinProjectPage(p, "", ""), shell.ProjectMenuBeside(p))
 	}
 }
@@ -194,7 +194,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		shell.Draw(w, r, http.StatusOK, joinRequestPage(p, shown))
 	default:
 		s.TurnFrom(w, r, p, func(v shell.View) shell.View { return v.Closing("joinRequest").Opening("joinRequests") },
-			shell.Said{Notice: translations.JoinRequestApproved, Values: []string{shown.joiner.DisplayName}})
+			shell.Said{Notice: wordkey.JoinRequestApproved, Values: []string{shown.joiner.DisplayName}})
 	}
 }
 
@@ -225,6 +225,6 @@ func (s site) rejectJoin(w http.ResponseWriter, r *http.Request, p shell.Page) {
 	default:
 		w.Header().Set("HX-Retarget", "[id='web.content']")
 		s.TurnFrom(w, r, p, func(v shell.View) shell.View { return v.Closing("joinRequest").Opening("joinRequests") },
-			shell.Said{Notice: translations.JoinRequestRejected, Values: []string{shown.joiner.DisplayName}})
+			shell.Said{Notice: wordkey.JoinRequestRejected, Values: []string{shown.joiner.DisplayName}})
 	}
 }

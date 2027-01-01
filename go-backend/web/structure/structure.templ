@@ -6,7 +6,7 @@ package structure
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -17,22 +17,22 @@ import (
 // structure (redix-api #174 D1). Why a change could not be kept stands at the top.
 templ itemsList(p shell.Page, shown structureShown, refusal string) {
 	<div class="view-head">
-		<h2 id="items.title">{ p.Words.Of(translations.CategoriesItems) }</h2>
+		<h2 id="items.title">{ p.Words.Of(wordkey.CategoriesItems) }</h2>
 		<span id="items.actions" class="head-actions">
 			@shell.SearchToggle(p, "items.searchToggle", "/tab/items")
-			<button id="categories.add" class="primary small" type="button" hx-get="/popup/structure/category/new" hx-target={ shell.PopupTarget } { shell.Gray(p.Refusal(access.AddCategories))... }>{ p.Words.Of(translations.CategoriesNew) }</button>
-			<button id="items.add" class="primary small" type="button" hx-get="/popup/structure/item/new" hx-target={ shell.PopupTarget } { shell.Gray(p.Refusal(access.AddItems))... }>{ p.Words.Of(translations.ItemsNew) }</button>
+			<button id="categories.add" class="primary small" type="button" hx-get="/popup/structure/category/new" hx-target={ shell.PopupTarget } { shell.Gray(p.Refusal(access.AddCategories))... }>{ p.Words.Of(wordkey.CategoriesNew) }</button>
+			<button id="items.add" class="primary small" type="button" hx-get="/popup/structure/item/new" hx-target={ shell.PopupTarget } { shell.Gray(p.Refusal(access.AddItems))... }>{ p.Words.Of(wordkey.ItemsNew) }</button>
 		</span>
 	</div>
 	if shown.mayMove(p, access.EditCategories) || shown.mayMove(p, access.EditItems) {
-		<p id="items.hint" class="hint">{ p.Words.Of(translations.CategoriesHint) }</p>
+		<p id="items.hint" class="hint">{ p.Words.Of(wordkey.CategoriesHint) }</p>
 	}
 	if refusal != "" {
 		<p id="items.refusal" class="refusal" role="alert">{ p.Words.Of(refusal) }</p>
 	}
 	if p.Searching {
 		<form id="items.filters" class="filters" hx-get="/tab/items" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			@shell.SearchField(p, "items", translations.CategoriesItems, shown.text)
+			@shell.SearchField(p, "items", wordkey.CategoriesItems, shown.text)
 		</form>
 	}
 	for _, side := range itemsSides {
@@ -46,7 +46,7 @@ templ itemsList(p shell.Page, shown structureShown, refusal string) {
 templ sideLines(p shell.Page, shown structureShown, side structure.Side) {
 	{{ lines := shown.shownLines(side) }}
 	if len(lines) == 0 {
-		<p id={ "items.empty." + side.Name() } class="empty">{ p.Words.Of(translations.CategoriesEmpty) }</p>
+		<p id={ "items.empty." + side.Name() } class="empty">{ p.Words.Of(wordkey.CategoriesEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table
@@ -102,29 +102,29 @@ templ categoryLines(p shell.Page, shown structureShown, category structure.LineV
 		>
 			<th id={ "items.groupCell." + id } colspan="2">
 				if shown.mayMove(p, access.EditCategories) {
-					<span id={ "items.groupHandle." + id } class="handle" title={ p.Words.Of(translations.CategoriesHint) } aria-hidden="true">⋮⋮</span>
+					<span id={ "items.groupHandle." + id } class="handle" title={ p.Words.Of(wordkey.CategoriesHint) } aria-hidden="true">⋮⋮</span>
 				}
 				<span id={ "items.groupName." + id }>{ category.Name }</span>
 				if !category.IsActive {
-					<small id={ "items.groupDisabled." + id } class="hint">{ p.Words.Of(translations.CategoriesDisabled) }</small>
+					<small id={ "items.groupDisabled." + id } class="hint">{ p.Words.Of(wordkey.CategoriesDisabled) }</small>
 				}
 			</th>
 			<th id={ "items.groupActions." + id } class="actions-cell">
 				@shell.ActionsMenu(p, "items.group."+id) {
-					<button id={ "categories.addItem." + id } type="button" { shell.Gray(p.Refusal(access.AddItems))... } hx-get={ "/popup/structure/item/new?category=" + id } hx-target={ shell.PopupTarget }>{ p.Words.Of(translations.ItemsNew) }</button>
-					<button id={ "categories.rename." + id } type="button" { shell.Gray(p.Refusal(access.EditCategories))... } hx-get={ "/popup/structure/category/" + id + "?asking=rename" } hx-target={ shell.PopupTarget }>{ p.Words.Of(translations.CategoriesRename) }</button>
+					<button id={ "categories.addItem." + id } type="button" { shell.Gray(p.Refusal(access.AddItems))... } hx-get={ "/popup/structure/item/new?category=" + id } hx-target={ shell.PopupTarget }>{ p.Words.Of(wordkey.ItemsNew) }</button>
+					<button id={ "categories.rename." + id } type="button" { shell.Gray(p.Refusal(access.EditCategories))... } hx-get={ "/popup/structure/category/" + id + "?asking=rename" } hx-target={ shell.PopupTarget }>{ p.Words.Of(wordkey.CategoriesRename) }</button>
 					if category.IsActive {
-						<button id={ "categories.disable." + id } type="button" { shell.Gray(p.Refusal(access.DisableCategories))... } hx-post={ "/structure/category/" + id + "/disable" } hx-target="[id='web.content']">{ p.Words.Of(translations.CategoriesDisable) }</button>
+						<button id={ "categories.disable." + id } type="button" { shell.Gray(p.Refusal(access.DisableCategories))... } hx-post={ "/structure/category/" + id + "/disable" } hx-target="[id='web.content']">{ p.Words.Of(wordkey.CategoriesDisable) }</button>
 					} else {
-						<button id={ "categories.enable." + id } type="button" { shell.Gray(p.Refusal(access.DisableCategories))... } hx-post={ "/structure/category/" + id + "/enable" } hx-target="[id='web.content']">{ p.Words.Of(translations.CategoriesEnable) }</button>
+						<button id={ "categories.enable." + id } type="button" { shell.Gray(p.Refusal(access.DisableCategories))... } hx-post={ "/structure/category/" + id + "/enable" } hx-target="[id='web.content']">{ p.Words.Of(wordkey.CategoriesEnable) }</button>
 					}
-					<button id={ "categories.delete." + id } class="danger" type="button" { shell.Gray(p.Refusal(access.DeleteCategories))... } hx-get={ "/popup/structure/category/" + id + "?asking=delete" } hx-target={ shell.PopupTarget }>{ p.Words.Of(translations.SwipeRemove) }</button>
+					<button id={ "categories.delete." + id } class="danger" type="button" { shell.Gray(p.Refusal(access.DeleteCategories))... } hx-get={ "/popup/structure/category/" + id + "?asking=delete" } hx-target={ shell.PopupTarget }>{ p.Words.Of(wordkey.SwipeRemove) }</button>
 				}
 			</th>
 		</tr>
 		if len(category.Items) == 0 {
 			<tr id={ "items.noItemsRow." + id } class="no-items">
-				<td id={ "items.noItems." + id } class="hint" colspan="3">{ p.Words.Of(translations.CategoriesNoItems) }</td>
+				<td id={ "items.noItems." + id } class="hint" colspan="3">{ p.Words.Of(wordkey.CategoriesNoItems) }</td>
 			</tr>
 		}
 		for _, item := range category.Items {
@@ -153,7 +153,7 @@ templ itemRow(p shell.Page, shown structureShown, item structure.ItemView, stand
 	>
 		<td id={ "items.cell." + id }>
 			if shown.itemMoves(p, item, standsAlone) {
-				<span id={ "items.handle." + id } class="handle" title={ p.Words.Of(translations.CategoriesHint) } aria-hidden="true">⋮⋮</span>
+				<span id={ "items.handle." + id } class="handle" title={ p.Words.Of(wordkey.CategoriesHint) } aria-hidden="true">⋮⋮</span>
 			}
 			<span id={ "items.name." + id }>{ item.Name }</span>
 			<small id={ "items.details." + id } class="hint">{ itemLine(p, item, standsAlone) }</small>
@@ -167,16 +167,16 @@ templ itemRow(p shell.Page, shown structureShown, item structure.ItemView, stand
 		</td>
 		<td id={ "items.itemActions." + id } class="actions-cell">
 			@shell.ActionsMenu(p, "items.item."+id) {
-				<button id={ "items.newTable." + id } type="button" { shell.Gray(p.Refusal(access.AddTables))... } hx-get={ "/popup/table/" + id + "/new" } hx-target={ shell.PopupTarget }>{ p.Words.Of(translations.TablesNew) }</button>
-				@itemAsk(p, item, "rename", translations.CategoriesRename)
-				@itemAsk(p, item, "side", translations.CategoriesChangeSide)
-				@itemAsk(p, item, "category", translations.CategoriesMainCategory)
+				<button id={ "items.newTable." + id } type="button" { shell.Gray(p.Refusal(access.AddTables))... } hx-get={ "/popup/table/" + id + "/new" } hx-target={ shell.PopupTarget }>{ p.Words.Of(wordkey.TablesNew) }</button>
+				@itemAsk(p, item, "rename", wordkey.CategoriesRename)
+				@itemAsk(p, item, "side", wordkey.CategoriesChangeSide)
+				@itemAsk(p, item, "category", wordkey.CategoriesMainCategory)
 				if item.IsActive {
-					<button id={ "items.disable." + id } type="button" { shell.Gray(itemRefusal(p, item, access.DisableItems))... } hx-post={ "/structure/item/" + id + "/disable" } hx-target="[id='web.content']">{ p.Words.Of(translations.CategoriesDisable) }</button>
+					<button id={ "items.disable." + id } type="button" { shell.Gray(itemRefusal(p, item, access.DisableItems))... } hx-post={ "/structure/item/" + id + "/disable" } hx-target="[id='web.content']">{ p.Words.Of(wordkey.CategoriesDisable) }</button>
 				} else {
-					<button id={ "items.enable." + id } type="button" { shell.Gray(itemRefusal(p, item, access.DisableItems))... } hx-post={ "/structure/item/" + id + "/enable" } hx-target="[id='web.content']">{ p.Words.Of(translations.CategoriesEnable) }</button>
+					<button id={ "items.enable." + id } type="button" { shell.Gray(itemRefusal(p, item, access.DisableItems))... } hx-post={ "/structure/item/" + id + "/enable" } hx-target="[id='web.content']">{ p.Words.Of(wordkey.CategoriesEnable) }</button>
 				}
-				<button id={ "items.delete." + id } class="danger" type="button" { shell.Gray(itemDeletionRefusal(p, item))... } hx-get={ "/popup/structure/item/" + id + "?asking=delete" } hx-target={ shell.PopupTarget }>{ p.Words.Of(translations.SwipeRemove) }</button>
+				<button id={ "items.delete." + id } class="danger" type="button" { shell.Gray(itemDeletionRefusal(p, item))... } hx-get={ "/popup/structure/item/" + id + "?asking=delete" } hx-target={ shell.PopupTarget }>{ p.Words.Of(wordkey.SwipeRemove) }</button>
 			}
 		</td>
 	</tr>
@@ -191,7 +191,7 @@ templ tableChip(p shell.Page, shown structureShown, id string, table structure.T
 		data-id={ table.ID.String() }
 		if shown.mayMove(p, access.EditTables) {
 			draggable="true"
-			title={ p.Words.Of(translations.CategoriesTablesHint) }
+			title={ p.Words.Of(wordkey.CategoriesTablesHint) }
 			data-move={ "/table/" + id + "/" + table.ID.String() + "/edit" }
 		}
 		hx-get={ "/popup/table/" + id + "/" + table.ID.String() }

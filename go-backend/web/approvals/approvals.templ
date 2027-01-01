@@ -9,7 +9,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -20,11 +20,11 @@ import (
 templ approvalsList(p shell.Page, shown approvals) {
 	<div id="approvals.page" class="approvals">
 		<div class="view-head">
-			<h2 id="approvals.title">{ p.Words.Of(translations.ApprovalsTitle) }</h2>
+			<h2 id="approvals.title">{ p.Words.Of(wordkey.ApprovalsTitle) }</h2>
 			<span id="approvals.actions" class="head-actions">
 				@shell.SearchToggle(p, "approvals.searchToggle", "/tab/approvals")
-				<button id="approvals.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeApprovalHistory))... } hx-get="/tab/approvalHistory" hx-target="[id='web.content']">{ p.Words.Of(translations.ApprovalsHistory) }</button>
-				<button id="approvals.approveSelected" class="primary small" type="submit" form="approvals.form" { shell.Gray(p.Refusal(access.ApproveEntries))... }>{ p.Words.Of(translations.ApprovalsApproveSelected) }</button>
+				<button id="approvals.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeApprovalHistory))... } hx-get="/tab/approvalHistory" hx-target="[id='web.content']">{ p.Words.Of(wordkey.ApprovalsHistory) }</button>
+				<button id="approvals.approveSelected" class="primary small" type="submit" form="approvals.form" { shell.Gray(p.Refusal(access.ApproveEntries))... }>{ p.Words.Of(wordkey.ApprovalsApproveSelected) }</button>
 			</span>
 		</div>
 		if p.Searching {
@@ -35,26 +35,26 @@ templ approvalsList(p shell.Page, shown approvals) {
 				hx-target="[id='web.content']"
 				hx-trigger={ shell.FiltersTrigger }
 			>
-				@shell.SearchField(p, "approvals", translations.ApprovalsTitle, shown.text)
+				@shell.SearchField(p, "approvals", wordkey.ApprovalsTitle, shown.text)
 				@shell.FilterPanel(p, "approvals.filter", shell.Active(shown.kindFilter(p).On(p))) {
 					@shell.FilterGroup(p, shown.kindFilter(p))
 				}
 			</form>
 		}
 		if len(shown.page) == 0 {
-			<p id="approvals.empty" class="empty">{ p.Words.Of(translations.ApprovalsEmpty) }</p>
+			<p id="approvals.empty" class="empty">{ p.Words.Of(wordkey.ApprovalsEmpty) }</p>
 		} else {
 			<form id="approvals.form" hx-post="/approvals/approve" hx-target="[id='web.content']" hx-include="[id='approvals.filters']">
 				<div class="grid-wrap">
 					<table id="approvals.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
 						<thead>
 							<tr>
-								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.Words.Of(translations.ApprovalsSelectAll) } title={ p.Words.Of(translations.ApprovalsSelectAll) } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entryIds]')) tick.checked = this.checked"/></th>
-								<th id="approvals.head.number">{ p.Words.Of(translations.EntriesNumber) }</th>
-								<th id="approvals.head.date">{ p.Words.Of(translations.ExpensesDate) }</th>
-								<th id="approvals.head.item">{ p.Words.Of(translations.ContractsItem) }</th>
-								<th id="approvals.head.enteredBy">{ p.Words.Of(translations.ApprovalsEnteredBy) }</th>
-								<th id="approvals.head.amount" class="amount">{ p.Words.Of(translations.ExpensesAmount) }</th>
+								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.Words.Of(wordkey.ApprovalsSelectAll) } title={ p.Words.Of(wordkey.ApprovalsSelectAll) } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entryIds]')) tick.checked = this.checked"/></th>
+								<th id="approvals.head.number">{ p.Words.Of(wordkey.EntriesNumber) }</th>
+								<th id="approvals.head.date">{ p.Words.Of(wordkey.ExpensesDate) }</th>
+								<th id="approvals.head.item">{ p.Words.Of(wordkey.ContractsItem) }</th>
+								<th id="approvals.head.enteredBy">{ p.Words.Of(wordkey.ApprovalsEnteredBy) }</th>
+								<th id="approvals.head.amount" class="amount">{ p.Words.Of(wordkey.ExpensesAmount) }</th>
 							</tr>
 						</thead>
 						<tbody id="approvals.rows">
@@ -79,7 +79,7 @@ templ approvalRows(p shell.Page, rows []entries.Pending) {
 			hx-target="[id='web.details']"
 			hx-trigger="click[target.tagName!='INPUT']"
 		>
-			<td id={ "approvals.tick." + entry.ID.String() } class="tick-cell"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entryIds" value={ entry.ID.String() } aria-label={ p.Words.Of(translations.ApprovalsApproveSelected) }/></td>
+			<td id={ "approvals.tick." + entry.ID.String() } class="tick-cell"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entryIds" value={ entry.ID.String() } aria-label={ p.Words.Of(wordkey.ApprovalsApproveSelected) }/></td>
 			<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
 			<td id={ "approvals.date." + entry.ID.String() }>{ shell.DateText(entry.EntryDate.Time) }</td>
 			<td id={ "approvals.entry." + entry.ID.String() }>
@@ -88,7 +88,7 @@ templ approvalRows(p shell.Page, rows []entries.Pending) {
 					<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
 				}
 				if entry.AccountShortBy > 0 {
-					<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.Words.Of(translations.ApprovalsAccountShort, entry.AccountName, shell.Money(entry.AccountBalance), shell.Money(entry.AccountWaiting), shell.Money(entry.AccountShortBy)) }</small>
+					<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.Words.Of(wordkey.ApprovalsAccountShort, entry.AccountName, shell.Money(entry.AccountBalance), shell.Money(entry.AccountWaiting), shell.Money(entry.AccountShortBy)) }</small>
 				}
 			</td>
 			<td id={ "approvals.enteredBy." + entry.ID.String() }>{ shell.PartsLine(entry.AuthorName, entry.AccountName) }</td>

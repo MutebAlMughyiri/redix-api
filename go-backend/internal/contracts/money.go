@@ -12,7 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // A contract's money: what was paid and waits inside it, what remains, an overrun, and the word of how it stands (FR-31, BR-04,
@@ -65,15 +65,15 @@ func Overrun(contract store.Contract, paid fixed.Number) bool {
 func standingWordKeyOf(contract store.Contract, paid fixed.Number) string {
 	switch {
 	case !contract.IsActive:
-		return translations.ContractsDisabled
+		return wordkey.ContractsDisabled
 	case Overrun(contract, paid):
-		return translations.ContractsOverrun
+		return wordkey.ContractsOverrun
 	case HasNoValue(contract):
-		return translations.ContractsNoValue
+		return wordkey.ContractsNoValue
 	case paid == 0:
-		return translations.ContractsNotStarted
+		return wordkey.ContractsNotStarted
 	}
-	return translations.ContractsRunning
+	return wordkey.ContractsRunning
 }
 
 // Standing is what a contract stands at with a payment counted inside it on top of what the ledger holds of it: what was paid, what waits, what

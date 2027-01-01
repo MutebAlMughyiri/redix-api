@@ -4,7 +4,7 @@
 package accounts
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -12,7 +12,7 @@ import (
 // the total and the difference as typed, and why it could not be kept.
 templ countPage(p shell.Page, shown count) {
 	<div class="view-head">
-		<h2 id="reconcile.title">{ p.Words.Of(translations.ReconciliationsEnterTitle) }</h2>
+		<h2 id="reconcile.title">{ p.Words.Of(wordkey.ReconciliationsEnterTitle) }</h2>
 	</div>
 	<form id="reconcile.form" class="count-form" hx-post="/count" hx-target="[id='web.content']">
 		@shell.RefusalLine(p, "reconcile.message", shown.refusal)
@@ -30,12 +30,12 @@ templ countPage(p shell.Page, shown count) {
 					hx-target="[id='reconcile.figures']"
 					hx-swap="outerHTML"
 				/>
-				<small id={ "reconcile.books." + balance.AccountID.String() } class="hint">{ shell.Labelled(p.Words.Of(translations.ReconciliationsBooks), shell.Money(balance.BooksBalance)) }</small>
+				<small id={ "reconcile.books." + balance.AccountID.String() } class="hint">{ shell.Labelled(p.Words.Of(wordkey.ReconciliationsBooks), shell.Money(balance.BooksBalance)) }</small>
 			</div>
 		}
 		@countFiguresOf(p, shown)
 		<span id="reconcile.actions" class="form-actions">
-			<button id="reconcile.save" class="primary small" type="submit">{ p.Words.Of(translations.ReconciliationsSave) }</button>
+			<button id="reconcile.save" class="primary small" type="submit">{ p.Words.Of(wordkey.ReconciliationsSave) }</button>
 		</span>
 	</form>
 }
@@ -43,7 +43,7 @@ templ countPage(p shell.Page, shown count) {
 // countFiguresOf is the count's total and difference as typed.
 templ countFiguresOf(p shell.Page, shown count) {
 	<div id="reconcile.figures" class="count-figures">
-		<p id="reconcile.total">{ shell.Labelled(p.Words.Of(translations.ReconciliationsActualTotal), shell.Money(shown.total())) }</p>
-		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference() != 0) }>{ shell.Labelled(p.Words.Of(translations.ReconciliationsDifference), shell.Money(shown.difference())) }</p>
+		<p id="reconcile.total">{ shell.Labelled(p.Words.Of(wordkey.ReconciliationsActualTotal), shell.Money(shown.total())) }</p>
+		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference() != 0) }>{ shell.Labelled(p.Words.Of(wordkey.ReconciliationsDifference), shell.Money(shown.difference())) }</p>
 	</div>
 }

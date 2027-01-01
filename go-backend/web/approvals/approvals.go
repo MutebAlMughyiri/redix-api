@@ -16,14 +16,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 // kindFilter is Approvals' kind filter as the approved design draws it (redix-api #183): everything, purchases and contractor payments, each
 // with how many wait, as entries.PendingCounted counts them for the app too (redix-api #235 D7), the one chosen.
 func (a approvals) kindFilter(p shell.Page) shell.Filter {
-	kinds := shell.Filter{Id: "approvals.filterChoice", Label: translations.EntriesKind}
+	kinds := shell.Filter{Id: "approvals.filterChoice", Label: wordkey.EntriesKind}
 	for _, kind := range entries.ApprovalsFilters {
 		name := kind.Name()
 		kinds.Choices = append(kinds.Choices, shell.FilterChoice{Id: "approvals." + name, Name: "filter", Value: name,

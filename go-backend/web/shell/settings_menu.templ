@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -20,50 +20,50 @@ import (
 templ settingsMenu(p Page) {
 	<div id="web.settings" class="sub">
 		<button id="web.sharedSettings" class="choice sub-head" type="button" aria-haspopup="menu">
-			{ p.Words.Of(translations.SharedSettingsTitle) }
+			{ p.Words.Of(wordkey.SharedSettingsTitle) }
 			<span id="web.sharedSettings.arrow" class="arrow" aria-hidden="true">{ Arrow }</span>
 		</button>
 		<div id="web.settingsMenu" class="submenu">
 			<div id="web.setting.language" class="sub-row">
-				<span id="myAccount.language" class="label">{ p.Words.Of(translations.MyAccountLanguage) }</span>
+				<span id="myAccount.language" class="label">{ p.Words.Of(wordkey.MyAccountLanguage) }</span>
 				@languageChoice(p)
 			</div>
 			<div id="sharedSettings.appearance" class="sub-row">
-				<span id="sharedSettings.appearance.title" class="label">{ p.Words.Of(translations.SharedSettingsAppearance) }</span>
-				<nav id="sharedSettings.themeChoice" class="segmented" aria-label={ p.Words.Of(translations.SharedSettingsAppearance) }>
+				<span id="sharedSettings.appearance.title" class="label">{ p.Words.Of(wordkey.SharedSettingsAppearance) }</span>
+				<nav id="sharedSettings.themeChoice" class="segmented" aria-label={ p.Words.Of(wordkey.SharedSettingsAppearance) }>
 					for _, choice := range themes {
 						<a id={ "sharedSettings.theme." + choice.Name() } href={ templ.SafeURL("/theme/" + choice.Name()) } aria-current={ strconv.FormatBool(choice == p.theme) }>{ p.Words.Of(choice.word()) }</a>
 					}
 				</nav>
 			</div>
 			<button id="sharedSettings.changeDetails" class="choice sub-choice" type="button" hx-get="/details/my-details" hx-target="[id='web.details']">
-				{ p.Words.Of(translations.SettingsMyDetails) }
+				{ p.Words.Of(wordkey.SettingsMyDetails) }
 				@MyDetailsLine(p, false)
 			</button>
 			<button id="sharedSettings.changeEmail" class="choice sub-choice" type="button" hx-get="/details/my-email" hx-target="[id='web.details']">
-				{ p.Words.Of(translations.SettingsMyEmail) }
+				{ p.Words.Of(wordkey.SettingsMyEmail) }
 				@MyEmailLine(p, false)
 			</button>
 			<button id="sharedSettings.numberOfRows" class="choice sub-choice" type="button" hx-get="/details/number-of-rows" hx-target="[id='web.details']">
-				{ p.Words.Of(translations.SharedSettingsNumberOfRows) }
+				{ p.Words.Of(wordkey.SharedSettingsNumberOfRows) }
 				@NumberOfRowsLine(p, false)
 			</button>
 			<button id="sharedSettings.vatRate" class="choice sub-choice" type="button" hx-get="/details/vat-rate" hx-target="[id='web.details']">
-				{ p.Words.Of(translations.SharedSettingsVatRate) }
+				{ p.Words.Of(wordkey.SharedSettingsVatRate) }
 				@VatRateLine(p, false)
 			</button>
 			<button id="sharedSettings.emails" class="choice sub-choice" type="button" hx-get="/details/emails" hx-target="[id='web.details']">
-				{ p.Words.Of(translations.EmailsTitle) }
+				{ p.Words.Of(wordkey.EmailsTitle) }
 				@EmailsLine(p, p.emails, false)
 			</button>
-			<button id="sharedSettings.registered" class="choice" type="button" { Gray(p.Lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']">{ p.Words.Of(translations.RegisteredTitle) }</button>
+			<button id="sharedSettings.registered" class="choice" type="button" { Gray(p.Lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']">{ p.Words.Of(wordkey.RegisteredTitle) }</button>
 			if reason := p.Lacking(access.SeeMonitoring); reason == "" {
-				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.Words.Of(translations.SharedSettingsMonitoring) }</a>
+				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.Words.Of(wordkey.SharedSettingsMonitoring) }</a>
 			} else {
-				<span id="sharedSettings.monitoring" class="parked" aria-disabled="true" title={ reason }>{ p.Words.Of(translations.SharedSettingsMonitoring) }</span>
+				<span id="sharedSettings.monitoring" class="parked" aria-disabled="true" title={ reason }>{ p.Words.Of(wordkey.SharedSettingsMonitoring) }</span>
 			}
-			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.Words.Of(translations.LegalPrivacy) }</a>
-			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.Words.Of(translations.LegalTerms) }</a>
+			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.Words.Of(wordkey.LegalPrivacy) }</a>
+			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.Words.Of(wordkey.LegalTerms) }</a>
 		</div>
 	</div>
 }
@@ -90,5 +90,5 @@ templ EmailsLine(p Page, choices users.EmailChoices, outOfBand bool) {
 
 // VatRateLine is the VAT rate in force, under Settings' VAT rate (redix-api #198).
 templ VatRateLine(p Page, outOfBand bool) {
-	<small id="sharedSettings.vatRate.subtitle" class="hint" { SwapOutOfBand(outOfBand)... }>{ p.Words.Of(translations.VatRatePercent, p.VatRate) }</small>
+	<small id="sharedSettings.vatRate.subtitle" class="hint" { SwapOutOfBand(outOfBand)... }>{ p.Words.Of(wordkey.VatRatePercent, p.VatRate) }</small>
 }

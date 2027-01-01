@@ -16,14 +16,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 // stateFilter is Contracts' filter as the approved design draws it (redix-api #183): every contract, those past their value and those with no value
 // ones, each with how many, the one chosen.
 func (s contractsShown) stateFilter(p shell.Page) shell.Filter {
-	states := shell.Filter{Id: "contracts.filterChoice", Label: translations.CommonFilter}
+	states := shell.Filter{Id: "contracts.filterChoice", Label: wordkey.CommonFilter}
 	for _, state := range contracts.Filters {
 		name := state.Name()
 		states.Choices = append(states.Choices, shell.FilterChoice{Id: "contracts.filter." + name, Name: "filter", Value: name,
@@ -52,7 +52,7 @@ func (s contractsShown) contractOf(contractID uuid.UUID) (contracts.View, bool) 
 // contractValue is a contract's value as the app's card writes it: not set for a contract with no value.
 func contractValue(p shell.Page, contract contracts.View) string {
 	if contract.HasNoValue {
-		return p.Words.Of(translations.ContractsValueNotSet)
+		return p.Words.Of(wordkey.ContractsValueNotSet)
 	}
 	return statement.Money(contract.Value)
 }
@@ -72,11 +72,11 @@ func contractTerms(contract contracts.View) string {
 // contractWaiting is the app's line under a contract with payments waiting for approval: what waits and, but for a contract with no value, what
 // will remain once it is approved, as the contract's answer says it (findings row 297).
 func contractWaiting(p shell.Page, contract contracts.View) string {
-	waiting := p.Words.Of(translations.ContractsPending) + " " + shell.Money(contract.Pending)
+	waiting := p.Words.Of(wordkey.ContractsPending) + " " + shell.Money(contract.Pending)
 	if contract.HasNoValue {
 		return waiting
 	}
-	return shell.PartsLine(waiting, shell.Money(contract.RemainingAfterApproval)+" "+p.Words.Of(translations.ContractsAfterApproval))
+	return shell.PartsLine(waiting, shell.Money(contract.RemainingAfterApproval)+" "+p.Words.Of(wordkey.ContractsAfterApproval))
 }
 
 // contractsOf is Contracts as p's caller sees it with what query chose, and the page it asks, through the rules the app's routes answer

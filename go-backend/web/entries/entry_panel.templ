@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -23,11 +23,11 @@ import (
 // Remove, asked first, each gray
 // with its reason while the caller may not (redix-api #208 R1) - and what shown says (redix-api #166); ✕ and Esc hide it.
 templ entryPanel(p shell.Page, row entries.Row, shown shell.Said) {
-	@shell.PanelHead(p, "entry", p.Words.Of(translations.EntriesNumberOf, strconv.FormatInt(row.Number, 10))) {
+	@shell.PanelHead(p, "entry", p.Words.Of(wordkey.EntriesNumberOf, strconv.FormatInt(row.Number, 10))) {
 		@entryActions(p, row)
 	}
 	@entryFacts(p, row)
-	<p id="entry.enteredBy" class="hint details-foot">{ p.Words.Of(translations.EntriesEnteredBy, row.AuthorName) }</p>
+	<p id="entry.enteredBy" class="hint details-foot">{ p.Words.Of(wordkey.EntriesEnteredBy, row.AuthorName) }</p>
 	@shell.PanelSaid(p, "entry", shown)
 	@entryAsked(p, row, shown)
 }
@@ -43,7 +43,7 @@ templ entryActions(p shell.Page, row entries.Row) {
 			{ shell.Gray(p.Refusal(access.ApproveEntries))... }
 			hx-post={ "/entry/" + row.ID.String() + "/approve" }
 			hx-target="[id='web.details']"
-		>{ p.Words.Of(translations.ApprovalsApprove) }</button>
+		>{ p.Words.Of(wordkey.ApprovalsApprove) }</button>
 		<button
 			id="entry.reject"
 			class="quiet-button"
@@ -51,40 +51,40 @@ templ entryActions(p shell.Page, row entries.Row) {
 			{ shell.Gray(p.Refusal(access.RejectEntries))... }
 			hx-get={ "/details/entry/" + row.ID.String() + "?asking=reject" }
 			hx-target="[id='web.details']"
-		>{ p.Words.Of(translations.ApprovalsReject) }</button>
+		>{ p.Words.Of(wordkey.ApprovalsReject) }</button>
 	}
 	if row.Status == ledger.Draft {
-		<button id="entry.send" class="primary small" type="button" { shell.Gray(cmp.Or(p.Refusal(access.SendEntries), changeRefusal(p, row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.Words.Of(translations.EntriesSend) }</button>
+		<button id="entry.send" class="primary small" type="button" { shell.Gray(cmp.Or(p.Refusal(access.SendEntries), changeRefusal(p, row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.EntriesSend) }</button>
 	}
 	<button id="entry.change" class="quiet-button" type="button" { shell.Gray(changeRefusal(p, row))... } hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
 		if row.Status == ledger.Rejected {
-			{ p.Words.Of(translations.EntriesFix) }
+			{ p.Words.Of(wordkey.EntriesFix) }
 		} else {
-			{ p.Words.Of(translations.EntriesEdit) }
+			{ p.Words.Of(wordkey.EntriesEdit) }
 		}
 	</button>
-	<button id="entry.describe" class="quiet-button" type="button" { shell.Gray(describeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=describe" } hx-target="[id='web.details']">{ p.Words.Of(translations.EntriesEditDescription) }</button>
-	<button id="entry.remove" class="quiet-button" type="button" { shell.Gray(removeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.Words.Of(translations.EntriesRemove) }</button>
+	<button id="entry.describe" class="quiet-button" type="button" { shell.Gray(describeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=describe" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.EntriesEditDescription) }</button>
+	<button id="entry.remove" class="quiet-button" type="button" { shell.Gray(removeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.EntriesRemove) }</button>
 }
 
 // entryFacts is the entry's facts: its status and why it was rejected, its date, when it was entered, its item, supplier, files, amount, payment
 // method, account and description, each only where it has one.
 templ entryFacts(p shell.Page, row entries.Row) {
 	<dl class="facts">
-		<dt id="entry.status.label">{ p.Words.Of(translations.EntriesStatus) }</dt>
+		<dt id="entry.status.label">{ p.Words.Of(wordkey.EntriesStatus) }</dt>
 		<dd id="entry.status"><span id="entry.status.chip" class={ "state", row.Status.Name() }>{ p.Words.Of(row.Status.Word()) }</span></dd>
 		if row.RejectionReason != "" {
-			<dt id="entry.reason.label">{ p.Words.Of(translations.EntriesReason) }</dt>
+			<dt id="entry.reason.label">{ p.Words.Of(wordkey.EntriesReason) }</dt>
 			<dd id="entry.reason" class="refused">{ row.RejectionReason }</dd>
 		}
-		<dt id="entry.date.label">{ p.Words.Of(translations.ExpensesDate) }</dt>
+		<dt id="entry.date.label">{ p.Words.Of(wordkey.ExpensesDate) }</dt>
 		<dd id="entry.date">{ shell.DateText(row.EntryDate.Time) }</dd>
-		<dt id="entry.enteredAt.label">{ p.Words.Of(translations.EntriesEnteredAt) }</dt>
+		<dt id="entry.enteredAt.label">{ p.Words.Of(wordkey.EntriesEnteredAt) }</dt>
 		<dd id="entry.enteredAt">{ shell.MomentText(row.EnteredAt, p.Location()) }</dd>
-		<dt id="entry.item.label">{ p.Words.Of(translations.ContractsItem) }</dt>
+		<dt id="entry.item.label">{ p.Words.Of(wordkey.ContractsItem) }</dt>
 		<dd id="entry.item">{ row.TableName }</dd>
 		if row.SupplierName != "" {
-			<dt id="entry.supplier.label">{ p.Words.Of(translations.ExpensesSupplier) }</dt>
+			<dt id="entry.supplier.label">{ p.Words.Of(wordkey.ExpensesSupplier) }</dt>
 			<dd id="entry.supplier">{ row.SupplierName }</dd>
 		}
 		for at, file := range row.Files {
@@ -93,16 +93,16 @@ templ entryFacts(p shell.Page, row entries.Row) {
 				@shell.KeptFile("entry.file."+strconv.Itoa(at), p.AttachmentAddress(file.AttachmentID.String()), file.Name, file.ContentType)
 			</dd>
 		}
-		<dt id="entry.amount.label">{ p.Words.Of(translations.ExpensesAmount) }</dt>
+		<dt id="entry.amount.label">{ p.Words.Of(wordkey.ExpensesAmount) }</dt>
 		<dd id="entry.amount" class="money">{ statement.Money(row.Amount) }</dd>
 		if row.PaymentMethodName != "" {
-			<dt id="entry.paymentMethod.label">{ p.Words.Of(translations.ExpensesPaymentMethod) }</dt>
+			<dt id="entry.paymentMethod.label">{ p.Words.Of(wordkey.ExpensesPaymentMethod) }</dt>
 			<dd id="entry.paymentMethod">{ row.PaymentMethodName }</dd>
 		}
-		<dt id="entry.account.label">{ p.Words.Of(translations.ExpensesAccount) }</dt>
+		<dt id="entry.account.label">{ p.Words.Of(wordkey.ExpensesAccount) }</dt>
 		<dd id="entry.account">{ row.AccountName }</dd>
 		if row.Description != "" {
-			<dt id="entry.description.label">{ p.Words.Of(translations.ExpensesDescription) }</dt>
+			<dt id="entry.description.label">{ p.Words.Of(wordkey.ExpensesDescription) }</dt>
 			<dd id="entry.description">{ row.Description }</dd>
 		}
 	</dl>
@@ -114,23 +114,23 @@ templ entryAsked(p shell.Page, row entries.Row, shown shell.Said) {
 		@rejectForm(p, row)
 	} else if shown.Asking == "describe" && describeRefusal(p, row) == "" {
 		<form id="entry.describeForm" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/describe" } hx-target="[id='web.details']">
-			<textarea id="entry.describeText" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } aria-label={ p.Words.Of(translations.ExpensesDescription) }>{ row.Description }</textarea>
+			<textarea id="entry.describeText" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } aria-label={ p.Words.Of(wordkey.ExpensesDescription) }>{ row.Description }</textarea>
 			<span id="entry.describeActions" class="details-actions">
-				<button id="entry.describeSave" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
-				<button id="entry.describeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+				<button id="entry.describeSave" class="primary small" type="submit">{ p.Words.Of(wordkey.UsersSave) }</button>
+				<button id="entry.describeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(wordkey.CommonCancel) }</button>
 			</span>
 		</form>
 	} else if shown.Asking == "remove" && removeRefusal(p, row) == "" {
 		<div id="entry.ask" class="details-say ask">
 			<span id="entry.askQuestion">
 				if row.Status == ledger.Approved {
-					{ p.Words.Of(translations.EntriesRemoveQuestion) }
+					{ p.Words.Of(wordkey.EntriesRemoveQuestion) }
 				} else {
-					{ p.Words.Of(translations.SwipeQuestion) }
+					{ p.Words.Of(wordkey.SwipeQuestion) }
 				}
 			</span>
-			<button id="entry.removeConfirm" class="primary small danger" type="button" hx-post={ "/entry/" + row.ID.String() + "/remove" } hx-target="[id='web.details']">{ p.Words.Of(translations.SwipeRemove) }</button>
-			<button id="entry.removeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+			<button id="entry.removeConfirm" class="primary small danger" type="button" hx-post={ "/entry/" + row.ID.String() + "/remove" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.SwipeRemove) }</button>
+			<button id="entry.removeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(wordkey.CommonCancel) }</button>
 		</div>
 	}
 }
@@ -151,7 +151,7 @@ templ entryGone(p shell.Page, entryID uuid.UUID, shown shell.Said) {
 				{ shell.Gray(p.Refusal(access.RestoreEntries))... }
 				hx-post={ "/entry/" + entryID.String() + "/restore" }
 				hx-target="[id='web.details']"
-			>{ p.Words.Of(translations.CommonUndo) }</button>
+			>{ p.Words.Of(wordkey.CommonUndo) }</button>
 		</span>
 		<template><tr id={ rowID(p, entryID) } hx-swap-oob="true" hidden></tr></template>
 	} else {
@@ -163,18 +163,18 @@ templ entryGone(p shell.Page, entryID uuid.UUID, shown shell.Said) {
 // who entered the entry, to fix and send again - and Reject.
 templ rejectForm(p shell.Page, row entries.Row) {
 	<form id="reasonSheet.form" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/reject" } hx-target="[id='web.details']">
-		<span id="reasonSheet.title">{ p.Words.Of(translations.ApprovalsRejectTitle) }</span>
+		<span id="reasonSheet.title">{ p.Words.Of(wordkey.ApprovalsRejectTitle) }</span>
 		<fieldset id="reasonSheet.quickReasons" class="picks">
-			<legend id="reasonSheet.quickReasonHeading">{ p.Words.Of(translations.ApprovalsQuickReason) }</legend>
+			<legend id="reasonSheet.quickReasonHeading">{ p.Words.Of(wordkey.ApprovalsQuickReason) }</legend>
 			for at, reason := range entries.QuickRejectionReasons {
 				<label id={ "reasonSheet.quickReason." + strconv.Itoa(at) } class="pick"><input id={ "reasonSheet.quickReason." + strconv.Itoa(at) + ".input" } type="radio" name="quick" value={ p.Words.Of(reason) }/>{ p.Words.Of(reason) }</label>
 			}
 		</fieldset>
-		<textarea id="reasonSheet.reason" name="reason" maxlength={ strconv.Itoa(naming.ReasonMaxLength) } aria-label={ p.Words.Of(translations.ApprovalsReason) } placeholder={ p.Words.Of(translations.ApprovalsReason) }></textarea>
-		<small id="reasonSheet.about" class="hint">{ p.Words.Of(translations.ApprovalsReasonHint) }</small>
+		<textarea id="reasonSheet.reason" name="reason" maxlength={ strconv.Itoa(naming.ReasonMaxLength) } aria-label={ p.Words.Of(wordkey.ApprovalsReason) } placeholder={ p.Words.Of(wordkey.ApprovalsReason) }></textarea>
+		<small id="reasonSheet.about" class="hint">{ p.Words.Of(wordkey.ApprovalsReasonHint) }</small>
 		<span id="reasonSheet.actions" class="details-actions">
-			<button id="reasonSheet.send" class="primary small danger" type="submit">{ p.Words.Of(translations.ApprovalsRejectSend) }</button>
-			<button id="entry.rejectCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+			<button id="reasonSheet.send" class="primary small danger" type="submit">{ p.Words.Of(wordkey.ApprovalsRejectSend) }</button>
+			<button id="entry.rejectCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(wordkey.CommonCancel) }</button>
 		</span>
 	</form>
 }

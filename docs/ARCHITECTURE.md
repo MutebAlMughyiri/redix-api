@@ -9,7 +9,7 @@ go-backend/
   cmd/server/             the API: reads its settings, brings the database up to date, serves the routes and, on a port of its own, the web's pages
   cmd/openapi/            writes internal/apidoc/openapi.json from the code, read by Go's own type checker
   cmd/guide/              writes the integration guide, one HTML page made from that document, the migrations' words and six checked examples (#179)
-  cmd/wordkeys/           writes internal/translations/keys.go, one constant per word key the migrations hold, read from every migration run on an empty database
+  cmd/wordkeys/           writes internal/translations/wordkey/keys.go, one constant per word key the migrations hold, read from every migration run on an empty database
   internal/db/            the SQLite file: one writer and four readers, the migrations (goose), and the one way to write, InTx
   internal/db/store/      the code sqlc generates from every domain's queries.sql, each query prepared once as the server starts
   internal/changes/       what every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row
@@ -39,7 +39,8 @@ go-backend/
   internal/history/       the History table
   internal/history/historyaction/ what History records was done, the type its action column is read and written as (findings row 777)
   internal/history/histories/ the histories read from it: the project's, the caller's own («سجلي»), the accounts' and the approvals' (UC-069)
-  internal/translations/  the words, every language's read once as the server starts and kept in memory, each bundle with its ETag; keys.go names each word by a constant, so a key that does not exist fails the build
+  internal/translations/  the words, every language's read once as the server starts and kept in memory, each bundle with its ETag
+  internal/translations/wordkey/ each word named by a constant, so a key that does not exist fails the build; below every other package, so a member carries its own word (`ledger.Kind.Word`, findings row 778)
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
   internal/incidents/     one log line per request with its trace id, which Grafana reads; a panic answered 500

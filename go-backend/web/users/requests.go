@@ -15,7 +15,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -26,17 +26,17 @@ func permissionWords(p shell.Page, permissions []access.Permission) string {
 	for _, permission := range permissions {
 		names = append(names, p.Words.Of(permission.Word()))
 	}
-	return strings.Join(names, p.Words.Of(translations.CommonListSeparator))
+	return strings.Join(names, p.Words.Of(wordkey.CommonListSeparator))
 }
 
 // askedFor is what a request asks as the app says it: a line naming the permissions given, a line naming those taken.
 func askedFor(p shell.Page, gives, takes []access.Permission) []string {
 	var lines []string
 	if len(gives) > 0 {
-		lines = append(lines, p.Words.Of(translations.PermissionRequestsGives, permissionWords(p, gives)))
+		lines = append(lines, p.Words.Of(wordkey.PermissionRequestsGives, permissionWords(p, gives)))
 	}
 	if len(takes) > 0 {
-		lines = append(lines, p.Words.Of(translations.PermissionRequestsTakes, permissionWords(p, takes)))
+		lines = append(lines, p.Words.Of(wordkey.PermissionRequestsTakes, permissionWords(p, takes)))
 	}
 	return lines
 }
@@ -119,9 +119,9 @@ type requestAction struct {
 
 // requestActions are the decisions on a permission request waiting.
 var requestActions = []requestAction{
-	{path: "approve", needs: access.ApprovePermissionRequests, done: translations.PermissionRequestsApprovedDone,
+	{path: "approve", needs: access.ApprovePermissionRequests, done: wordkey.PermissionRequestsApprovedDone,
 		decide: func(c changes.Change, requestID uuid.UUID, _ *http.Request) error { return users.Approve(c, requestID) }},
-	{path: "reject", needs: access.RejectPermissionRequests, done: translations.PermissionRequestsRejectedDone, rejects: true,
+	{path: "reject", needs: access.RejectPermissionRequests, done: wordkey.PermissionRequestsRejectedDone, rejects: true,
 		decide: func(c changes.Change, requestID uuid.UUID, r *http.Request) error {
 			return users.Reject(c, requestID, r.PostFormValue("reason"))
 		}},

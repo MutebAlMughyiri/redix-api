@@ -16,7 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -63,10 +63,10 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request, p shell.Page) {
 		return
 	}
 	content, _, err := web.FormFile(r)
-	answer := loaded{Refusal: translations.ProjectsLoadFileProjectFinished, asks: step == "preview"}
+	answer := loaded{Refusal: wordkey.ProjectsLoadFileProjectFinished, asks: step == "preview"}
 	switch {
 	case shell.NoFileSent(err):
-		answer.Refusal = translations.DocumentsFileRequired
+		answer.Refusal = wordkey.DocumentsFileRequired
 	case err != nil:
 		shell.Failed(w, r, err)
 		return
@@ -107,16 +107,16 @@ func loadedWords(p shell.Page, done projectfile.Loaded) string {
 	for _, added := range done.Adds {
 		adds = append(adds, p.Words.Of("projects.importPart."+added.Part, strconv.Itoa(added.Count)))
 	}
-	said := p.Words.Of(translations.ProjectsImportNothing)
+	said := p.Words.Of(wordkey.ProjectsImportNothing)
 	if len(adds) > 0 {
-		said = p.Words.Of(translations.ProjectsImportAdds, p.Project.Name, shell.PartsLine(adds...))
+		said = p.Words.Of(wordkey.ProjectsImportAdds, p.Project.Name, shell.PartsLine(adds...))
 	}
 	records := ""
 	switch {
 	case done.Report > 0:
-		records = p.Words.Of(translations.ProjectsLoadFileDone, strconv.Itoa(done.Entries), strconv.Itoa(done.Tables), strconv.FormatInt(done.Report, 10))
+		records = p.Words.Of(wordkey.ProjectsLoadFileDone, strconv.Itoa(done.Entries), strconv.Itoa(done.Tables), strconv.FormatInt(done.Report, 10))
 	case done.Entries > 0:
-		records = p.Words.Of(translations.ProjectsLoadFileDoneNoReport, strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
+		records = p.Words.Of(wordkey.ProjectsLoadFileDoneNoReport, strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
 	}
 	return shell.PartsLine(said, records)
 }
@@ -133,7 +133,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p shell.Page) {
 		shell.Failed(w, r, err)
 		return
 	}
-	web.SendFile(w, statement.WorkbookType, p.Words.Of(translations.ProjectsTablesFileName, projectName)+".xlsx", content)
+	web.SendFile(w, statement.WorkbookType, p.Words.Of(wordkey.ProjectsTablesFileName, projectName)+".xlsx", content)
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
@@ -149,7 +149,7 @@ func (s site) archiveFile(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		return
 	}
 	at := s.Clock.Now().In(p.Location()).Format("2006-01-02 15.04")
-	web.SendFile(w, "application/json", p.Words.Of(translations.ProjectsArchiveFileName, projectName, at)+".json", content)
+	web.SendFile(w, "application/json", p.Words.Of(wordkey.ProjectsArchiveFileName, projectName, at)+".json", content)
 }
 
 // retrieved is what Retrieve says: the preview of the archive chosen, what it retrieved, or why not, with the project an archive of another is
@@ -181,10 +181,10 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p shell.Pa
 	}
 	preview := step == "preview"
 	content, _, err := web.FormFile(r)
-	answer := retrieved{Refusal: translations.ProjectsRetrieveProjectFinished}
+	answer := retrieved{Refusal: wordkey.ProjectsRetrieveProjectFinished}
 	switch {
 	case shell.NoFileSent(err):
-		answer.Refusal = translations.DocumentsFileRequired
+		answer.Refusal = wordkey.DocumentsFileRequired
 	case err != nil:
 		shell.Failed(w, r, err)
 		return
@@ -199,7 +199,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p shell.Pa
 	}
 	answer.when = shell.MomentText(answer.preview.ArchivedAt, p.Location())
 	if !preview && answer.Refusal == "" {
-		answer.Notice = p.Words.Of(translations.ProjectsRetrieveDone, answer.when, strconv.FormatInt(answer.preview.After["entries"], 10))
+		answer.Notice = p.Words.Of(wordkey.ProjectsRetrieveDone, answer.when, strconv.FormatInt(answer.preview.After["entries"], 10))
 		shell.Draw(w, r, http.StatusOK, retrieveView(p, answer))
 		return
 	}
@@ -208,6 +208,6 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p shell.Pa
 
 // partLine is a part's line in the preview, as the app's question writes it: its name, how many the project holds now and after.
 func partLine(p shell.Page, preview archive.Retrieval, part string) string {
-	return shell.Labelled(p.Words.Of("projects.retrieve.part."+part), shell.PartsLine(p.Words.Of(translations.ProjectsRetrieveNow)+" "+strconv.FormatInt(preview.Now[part], 10),
-		p.Words.Of(translations.ProjectsRetrieveAfter)+" "+strconv.FormatInt(preview.After[part], 10)))
+	return shell.Labelled(p.Words.Of("projects.retrieve.part."+part), shell.PartsLine(p.Words.Of(wordkey.ProjectsRetrieveNow)+" "+strconv.FormatInt(preview.Now[part], 10),
+		p.Words.Of(wordkey.ProjectsRetrieveAfter)+" "+strconv.FormatInt(preview.After[part], 10)))
 }

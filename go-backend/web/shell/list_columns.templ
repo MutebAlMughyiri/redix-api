@@ -4,13 +4,13 @@
 package shell
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // ColumnChooser is «الأعمدة» beside a list's search (the owner, 24 Nov 2026): a menu ticking each column the list shows, which keeps the choice
 // and draws the list again once it closes, so a tick never redraws the page under the open menu.
 templ ColumnChooser(p Page, list string) {
-	<button id={ list + ".columns" } class="quiet-button" type="button" popovertarget={ list + ".columns.list" } style={ templ.SafeCSS(anchored("anchor-name", list+".columns")) }>{ p.Words.Of(translations.WebColumns) }</button>
+	<button id={ list + ".columns" } class="quiet-button" type="button" popovertarget={ list + ".columns.list" } style={ templ.SafeCSS(anchored("anchor-name", list+".columns")) }>{ p.Words.Of(wordkey.WebColumns) }</button>
 	<form id={ list + ".columns.list" } class="filter-list column-list" popover hx-post={ "/columns/" + list } hx-trigger="toggle[newState=='closed']" hx-target="[id='web.content']" style={ templ.SafeCSS(anchored("position-anchor", list+".columns")) }>
 		for _, column := range ListColumns[list] {
 			<label id={ list + ".column." + column.Key } class="filter-choice"><input id={ list + ".column." + column.Key + ".input" } type="checkbox" name="shown" value={ column.Key } checked?={ p.View.Shows(list, column.Key) }/>{ p.Words.Of(column.Word) }</label>

@@ -6,6 +6,7 @@ package ledger
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // Kind is what an entry is (EntryKind): an expense, a purchase or a contractor payment; revenue; the partners' own money, capital paid in or a
@@ -23,20 +24,21 @@ const (
 	Sale
 )
 
-// kinds is what each kind does: the role its own file takes, the sign it moves its account's money by, whether it is an expense, and the kind
-// the API writes it as.
+// kinds is what each kind does: the role its own file takes, the sign it moves its account's money by, whether it is an expense, the kind the
+// API writes it as, and its word, as the app's chips name it (redix-app #104): a payout and a sale by their sides' (redix-api #229).
 var kinds = [...]struct {
 	fileRole FileRole
 	sign     int64
 	expense  bool
 	sentAs   Kind
+	word     string
 }{
-	Purchase:          {fileRole: Invoice, sign: -1, expense: true, sentAs: Purchase},
-	ContractorPayment: {fileRole: Receipt, sign: -1, expense: true, sentAs: ContractorPayment},
-	Revenue:           {fileRole: OtherFile, sign: 1, sentAs: Revenue},
-	PartnersEquity:    {fileRole: OtherFile, sign: 1, sentAs: PartnersEquity},
-	Distribution:      {fileRole: OtherFile, sign: -1, sentAs: PartnersEquity},
-	Sale:              {fileRole: OtherFile, sign: 1, sentAs: Revenue},
+	Purchase:          {fileRole: Invoice, sign: -1, expense: true, sentAs: Purchase, word: wordkey.EntriesPurchases},
+	ContractorPayment: {fileRole: Receipt, sign: -1, expense: true, sentAs: ContractorPayment, word: wordkey.EntriesContractorPayments},
+	Revenue:           {fileRole: OtherFile, sign: 1, sentAs: Revenue, word: wordkey.CategoriesSideRevenue},
+	PartnersEquity:    {fileRole: OtherFile, sign: 1, sentAs: PartnersEquity, word: wordkey.CategoriesSidePartnersEquity},
+	Distribution:      {fileRole: OtherFile, sign: -1, sentAs: PartnersEquity, word: wordkey.CategoriesSidePartnersEquity},
+	Sale:              {fileRole: OtherFile, sign: 1, sentAs: Revenue, word: wordkey.CategoriesSideRevenue},
 }
 
 // Kinds names the kinds as the API writes and reads them: a payout and a sale by their sides, the partners' equity and the revenue, as the app
@@ -48,6 +50,9 @@ func (k Kind) Name() string { return Kinds[k] }
 
 // MarshalJSON writes the kind by its name.
 func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
+
+// Word is the key of the kind's word, as the Entries filters offer the kind and an account's history names an entry by it (findings row 778).
+func (k Kind) Word() string { return kinds[k].word }
 
 // FileRole is what an entry of the kind's own file is: an invoice, a receipt or another file.
 func (k Kind) FileRole() FileRole { return kinds[k].fileRole }

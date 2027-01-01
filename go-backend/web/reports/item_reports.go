@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -30,10 +30,10 @@ type reportSide struct {
 
 // expensesSide and revenueSide are the item reports' sides, each a tab of its own, opened from Reports.
 var (
-	expensesSide = reportSide{"expenses", translations.SummaryExpenses, structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	expensesSide = reportSide{"expenses", wordkey.SummaryExpenses, structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.Categories, summary.Expenses
 	}}
-	revenueSide = reportSide{"revenue", translations.SummaryRevenue, structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	revenueSide = reportSide{"revenue", wordkey.SummaryRevenue, structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.RevenueCategories, summary.Revenue
 	}}
 )

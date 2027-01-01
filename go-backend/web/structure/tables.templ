@@ -12,7 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -24,7 +24,7 @@ import (
 // R16) -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
 // why it could not be kept; Delete on an Edit, asked first.
 templ tableForm(p shell.Page, asked tableAsked, typed tableTyped, answer shell.Said) {
-	@shell.Popup(p, "table", shell.FormTitle(p, asked.table.ID == uuid.Nil, translations.TablesNew, translations.TablesEdit)) {
+	@shell.Popup(p, "table", shell.FormTitle(p, asked.table.ID == uuid.Nil, wordkey.TablesNew, wordkey.TablesEdit)) {
 		<form
 			id="table.form"
 			class="details-form"
@@ -41,7 +41,7 @@ templ tableForm(p shell.Page, asked tableAsked, typed tableTyped, answer shell.S
 			} else {
 				<p id="table.line" class="hint">{ tableLine(p, asked.table) }</p>
 				<div class="field">
-					<label id="table.item.label" for="table.item">{ p.Words.Of(translations.TablesItem) }</label>
+					<label id="table.item.label" for="table.item">{ p.Words.Of(wordkey.TablesItem) }</label>
 					<select id="table.item" name="item">
 						<option id="table.item.option.none" value="">{ asked.item.Name }</option>
 						@shell.ItemOptions("table.item", asked.offered, typed.item)
@@ -49,7 +49,7 @@ templ tableForm(p shell.Page, asked tableAsked, typed tableTyped, answer shell.S
 				</div>
 			}
 			<div class="field">
-				<label id="table.name.label" for="table.name">{ p.Words.Of(translations.TablesName) }</label>
+				<label id="table.name.label" for="table.name">{ p.Words.Of(wordkey.TablesName) }</label>
 				<input id="table.name" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } placeholder={ asked.item.Name } autofocus/>
 			</div>
 			@tableAsks(p, asked, typed)
@@ -62,10 +62,10 @@ templ tableForm(p shell.Page, asked tableAsked, typed tableTyped, answer shell.S
 			}
 			@shell.SaidRefused(p, "table.form", answer)
 			<span id="table.formActions" class="details-actions">
-				<button id="table.save" class="primary small" type="submit" { shell.Gray(tableRefusal(p, asked, asked.saveNeeds(), access.EditContracts))... }>{ p.Words.Of(translations.ColumnsSave) }</button>
-				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(shell.ClosePopup) }>{ p.Words.Of(translations.CommonCancel) }</button>
+				<button id="table.save" class="primary small" type="submit" { shell.Gray(tableRefusal(p, asked, asked.saveNeeds(), access.EditContracts))... }>{ p.Words.Of(wordkey.ColumnsSave) }</button>
+				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(shell.ClosePopup) }>{ p.Words.Of(wordkey.CommonCancel) }</button>
 				if asked.table.ID != uuid.Nil {
-					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ shell.PopupTarget } { shell.Gray(tableRefusal(p, asked, access.DeleteTables, access.DeleteContracts))... }>{ p.Words.Of(translations.SwipeRemove) }</button>
+					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ shell.PopupTarget } { shell.Gray(tableRefusal(p, asked, access.DeleteTables, access.DeleteContracts))... }>{ p.Words.Of(wordkey.SwipeRemove) }</button>
 				}
 			</span>
 		</form>
@@ -76,7 +76,7 @@ templ tableForm(p shell.Page, asked tableAsked, typed tableTyped, answer shell.S
 templ tableAsks(p shell.Page, asked tableAsked, typed tableTyped) {
 	if asked.asksCapital() {
 		<div class="field">
-			<label id="table.capitalTable.label" for="table.capitalTable">{ p.Words.Of(translations.TablesCapitalTable) }</label>
+			<label id="table.capitalTable.label" for="table.capitalTable">{ p.Words.Of(wordkey.TablesCapitalTable) }</label>
 			<select id="table.capitalTable" name="capitalTable">
 				for _, capital := range asked.capitals {
 					<option id={ "table.capitalTable.option." + capital.ID.String() } value={ capital.ID.String() } selected?={ capital.ID == typed.capitalTable }>{ capital.Title }</option>
@@ -87,11 +87,11 @@ templ tableAsks(p shell.Page, asked tableAsked, typed tableTyped) {
 	if asked.asksContract() {
 		<label id="table.contract" class="tick">
 			<input id="table.contract.input" type="checkbox" name="contract" value="on" checked?={ typed.isContract } hx-get={ "/popup" + asked.path() } hx-include="closest form" hx-target={ shell.PopupTarget } { shell.Gray(asked.contractRefusal(p))... }/>
-			<span id="table.contract.label">{ p.Words.Of(translations.TablesIsContract) }</span>
+			<span id="table.contract.label">{ p.Words.Of(wordkey.TablesIsContract) }</span>
 		</label>
 		if typed.isContract {
 			<div class="field">
-				<label id="table.value.label" for="table.value">{ p.Words.Of(translations.ContractsContractValue) }</label>
+				<label id="table.value.label" for="table.value">{ p.Words.Of(wordkey.ContractsContractValue) }</label>
 				<input id="table.value" name="value" { shell.MoneyField(false)... } value={ typed.value }/>
 			</div>
 		}
@@ -100,13 +100,13 @@ templ tableAsks(p shell.Page, asked tableAsked, typed tableTyped) {
 
 // tableColumns is the project's columns, each ticked in the table and as required or not, and the way to the columns for one that is missing.
 templ tableColumns(p shell.Page, asked tableAsked, typed tableTyped) {
-	<p id="table.columns.heading" class="section-title">{ p.Words.Of(translations.ColumnsTitle) }</p>
+	<p id="table.columns.heading" class="section-title">{ p.Words.Of(wordkey.ColumnsTitle) }</p>
 	<table id="table.columns" class="grid ticks">
 		<thead>
 			<tr id="table.columns.head">
-				<th id="table.columns.head.name">{ p.Words.Of(translations.ColumnsName) }</th>
-				<th id="table.columns.head.in">{ p.Words.Of(translations.TablesInTable) }</th>
-				<th id="table.columns.head.required">{ p.Words.Of(translations.ColumnsRequired) }</th>
+				<th id="table.columns.head.name">{ p.Words.Of(wordkey.ColumnsName) }</th>
+				<th id="table.columns.head.in">{ p.Words.Of(wordkey.TablesInTable) }</th>
+				<th id="table.columns.head.required">{ p.Words.Of(wordkey.ColumnsRequired) }</th>
 			</tr>
 		</thead>
 		<tbody id="table.columns.rows">
@@ -115,7 +115,7 @@ templ tableColumns(p shell.Page, asked tableAsked, typed tableTyped) {
 			}
 		</tbody>
 	</table>
-	<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request={ templ.JSUnsafeFuncCall(shell.ClosePopup) }>{ p.Words.Of(translations.TablesMissingColumn) }</button>
+	<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request={ templ.JSUnsafeFuncCall(shell.ClosePopup) }>{ p.Words.Of(wordkey.TablesMissingColumn) }</button>
 }
 
 // tableRefusal is why p's caller may not do to the table what needs allows, "" while they may: a contract's also asks contractNeeds, EditContracts
@@ -140,10 +140,10 @@ templ tickRow(p shell.Page, column structure.Column, typed tableTyped) {
 			if column.Holds.IsFixed() {
 				<input id={ "table.column." + column.ID.String() + ".fixed" } type="hidden" name="column" value={ column.ID.String() }/>
 			}
-			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.Words.Of(translations.TablesInTable) }/>
+			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.Words.Of(wordkey.TablesInTable) }/>
 		</td>
 		<td id={ "table.column." + column.ID.String() + ".required" }>
-			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || !column.Holds.MayBeAsked() } aria-label={ p.Words.Of(translations.ColumnsRequired) }/>
+			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || !column.Holds.MayBeAsked() } aria-label={ p.Words.Of(wordkey.ColumnsRequired) }/>
 		</td>
 	</tr>
 }

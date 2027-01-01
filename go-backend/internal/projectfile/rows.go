@@ -19,7 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // kept is an entry the import recorded, with its table.
@@ -87,8 +87,8 @@ type fileRefusal struct {
 // askedRows is what each row of the tables at places asks Add entry to record, counted in the file's order, and the refusals of a table not
 // offered to the caller, listed once, and of each row whose values its columns refuse.
 func (i *importing) askedRows(recorder entries.Recorder, places []place) ([]asked, []fileRefusal, error) {
-	says := words{isOutside: map[string]bool{i.says[translations.ContractorPaymentsInside]: false, i.says[translations.ContractorPaymentsOutside]: true},
-		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says[translations.ToggleOn]}
+	says := words{isOutside: map[string]bool{i.says[wordkey.ContractorPaymentsInside]: false, i.says[wordkey.ContractorPaymentsOutside]: true},
+		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says[wordkey.ToggleOn]}
 	var rows []asked
 	var refusals []fileRefusal
 	inFile := 0

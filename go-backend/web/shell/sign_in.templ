@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -22,22 +22,22 @@ templ signInForm(p Page, message string, login string) {
 			hx-post="/sign-in"
 			hx-target="closest .signin"
 			hx-swap="outerHTML"
-			data-no-connection={ p.Words.Of(translations.SignInNoConnection) }
+			data-no-connection={ p.Words.Of(wordkey.SignInNoConnection) }
 			hx-on::send-error={ templ.JSUnsafeFuncCall(SayNoConnection) }
 		>
-			<p id="signIn.hint" class="hint">{ p.Words.Of(translations.SignInHint) }</p>
+			<p id="signIn.hint" class="hint">{ p.Words.Of(wordkey.SignInHint) }</p>
 			<div class="field">
-				<label id="signIn.login.label" for="signIn.login">{ p.Words.Of(translations.SignInEmailOrMobile) }</label>
+				<label id="signIn.login.label" for="signIn.login">{ p.Words.Of(wordkey.SignInEmailOrMobile) }</label>
 				<input id="signIn.login" name="login" autocomplete="username" autofocus required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ login }/>
 			</div>
 			@FormMessage(p, "signIn.message", message)
-			<button id="signIn.sendCode" class="primary" type="submit">{ p.Words.Of(translations.SignInSendCode) }</button>
+			<button id="signIn.sendCode" class="primary" type="submit">{ p.Words.Of(wordkey.SignInSendCode) }</button>
 			@signInAgreement(p)
 			if p.google {
-				<p id="signIn.or" class="or">{ p.Words.Of(translations.SignInOr) }</p>
+				<p id="signIn.or" class="or">{ p.Words.Of(wordkey.SignInOr) }</p>
 				<a id="signIn.google" class="google" href="/google/start">
 					@googleMark()
-					<span id="signIn.google.label">{ p.Words.Of(translations.SignInGoogle) }</span>
+					<span id="signIn.google.label">{ p.Words.Of(wordkey.SignInGoogle) }</span>
 				</a>
 			}
 			@storesLine(p)
@@ -52,7 +52,7 @@ templ signInForm(p Page, message string, login string) {
 // settings name it, gray saying why until then (redix-api #162 R1, R4, R5).
 templ storesLine(p Page) {
 	<p id="signIn.stores" class="hint stores">
-		{ p.Words.Of(translations.SignInStores) }
+		{ p.Words.Of(wordkey.SignInStores) }
 		for i, store := range p.stores {
 			if i > 0 {
 				<span aria-hidden="true">{ " · " }</span>
@@ -60,7 +60,7 @@ templ storesLine(p Page) {
 			if store.address != "" {
 				<a id={ "stores." + store.name } href={ templ.SafeURL(store.address) } target="_blank" rel="noopener"><bdi>{ p.Words.Of("stores." + store.name) }</bdi></a>
 			} else {
-				<span id={ "stores." + store.name } class="parked" aria-disabled="true" title={ p.Words.Of(translations.StoresNotYet) }><bdi>{ p.Words.Of("stores." + store.name) }</bdi></span>
+				<span id={ "stores." + store.name } class="parked" aria-disabled="true" title={ p.Words.Of(wordkey.StoresNotYet) }><bdi>{ p.Words.Of("stores." + store.name) }</bdi></span>
 			}
 		}
 	</p>
@@ -69,9 +69,9 @@ templ storesLine(p Page) {
 // signInAgreement is the line under Send code, for everyone: signing in agrees to the terms of use and the privacy policy, each name a link to its
 // page, as on the app's sign-in (findings row 441).
 templ signInAgreement(p Page) {
-	{{ before, between, after := agreementParts(p.Words.Of(translations.SignInAgreement)) }}
+	{{ before, between, after := agreementParts(p.Words.Of(wordkey.SignInAgreement)) }}
 	<p id="signIn.agreement" class="hint agreement">
-		{ before }<a id="legal.terms" href="/terms" target="_blank" rel="noopener">{ p.Words.Of(translations.LegalTerms) }</a>{ between }<a id="legal.privacy" href="/privacy" target="_blank" rel="noopener">{ p.Words.Of(translations.LegalPrivacy) }</a>{ after }
+		{ before }<a id="legal.terms" href="/terms" target="_blank" rel="noopener">{ p.Words.Of(wordkey.LegalTerms) }</a>{ between }<a id="legal.privacy" href="/privacy" target="_blank" rel="noopener">{ p.Words.Of(wordkey.LegalPrivacy) }</a>{ after }
 	</p>
 }
 
@@ -122,7 +122,7 @@ templ googleBack(p Page, message string, link string) {
 				@logo()
 				<p id="googleBack.message">{ p.Words.Of(message) }</p>
 				if link != "" {
-					<a id="signIn.googleOpenApp" href={ templ.SafeURL(link) }>{ p.Words.Of(translations.SignInGoogleOpenApp) }</a>
+					<a id="signIn.googleOpenApp" href={ templ.SafeURL(link) }>{ p.Words.Of(wordkey.SignInGoogleOpenApp) }</a>
 				}
 			</main>
 		</body>
@@ -139,32 +139,32 @@ templ codeForm(p Page, login string, byTelegram bool, telegram string) {
 			hx-post="/sign-in/code"
 			hx-target="closest .signin"
 			hx-swap="outerHTML"
-			data-no-connection={ p.Words.Of(translations.SignInNoConnection) }
+			data-no-connection={ p.Words.Of(wordkey.SignInNoConnection) }
 			hx-on::send-error={ templ.JSUnsafeFuncCall(SayNoConnection) }
 		>
-			<button id="signIn.back" class="quiet-button" type="button" hx-post="/sign-in/back" hx-include="closest form" hx-params="login">{ p.Words.Of(translations.CommonBack) }</button>
-			<h1 id="signIn.codeTitle">{ p.Words.Of(translations.SignInCodeTitle) }</h1>
+			<button id="signIn.back" class="quiet-button" type="button" hx-post="/sign-in/back" hx-include="closest form" hx-params="login">{ p.Words.Of(wordkey.CommonBack) }</button>
+			<h1 id="signIn.codeTitle">{ p.Words.Of(wordkey.SignInCodeTitle) }</h1>
 			if byTelegram {
-				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(translations.SignInCodeSentToTelegram) }</p>
-				<p id="signIn.telegramFirstTime" class="hint">{ p.Words.Of(translations.SignInTelegramFirstTime) }</p>
+				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(wordkey.SignInCodeSentToTelegram) }</p>
+				<p id="signIn.telegramFirstTime" class="hint">{ p.Words.Of(wordkey.SignInTelegramFirstTime) }</p>
 				<a id="signIn.openTelegram" class="quiet-button" href={ templ.SafeURL(telegram) } target="_blank" rel="noopener">
 					@telegramMark()
-					{ p.Words.Of(translations.SignInOpenTelegram) }
+					{ p.Words.Of(wordkey.SignInOpenTelegram) }
 				</a>
 			} else if users.IsMobile(login) {
-				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(translations.SignInCodeSentForMobile) }</p>
+				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(wordkey.SignInCodeSentForMobile) }</p>
 			} else {
-				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(translations.SignInCodeSent, login) }</p>
+				<p id="signIn.codeSent" class="notice" role="status">{ p.Words.Of(wordkey.SignInCodeSent, login) }</p>
 			}
 			@CodeTimer(p, "signIn.codeTimer")
 			<input id="signIn.codeLogin" type="hidden" name="login" value={ login }/>
 			<div class="field">
-				<label id="signIn.code.label" for="signIn.code">{ p.Words.Of(translations.SignInCodeTitle) }</label>
+				<label id="signIn.code.label" for="signIn.code">{ p.Words.Of(wordkey.SignInCodeTitle) }</label>
 				<input id="signIn.code" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required { CodeField()... }/>
 			</div>
 			@FormMessage(p, "signIn.message", "")
-			<button id="signIn.submit" class="primary" type="submit">{ p.Words.Of(translations.SignInSubmit) }</button>
-			<button id="signIn.anotherCode" class="quiet-button" type="button" hx-post="/sign-in" hx-include="closest form" hx-params="login">{ p.Words.Of(translations.SignInAnotherCode) }</button>
+			<button id="signIn.submit" class="primary" type="submit">{ p.Words.Of(wordkey.SignInSubmit) }</button>
+			<button id="signIn.anotherCode" class="quiet-button" type="button" hx-post="/sign-in" hx-include="closest form" hx-params="login">{ p.Words.Of(wordkey.SignInAnotherCode) }</button>
 		</form>
 	</div>
 }
@@ -176,7 +176,7 @@ templ CodeTimer(p Page, id string) {
 		id={ id }
 		class="hint"
 		data-seconds={ strconv.Itoa(int(auth.CodeLifetime / time.Second)) }
-		data-expires-in={ p.Words.Of(translations.SignInCodeExpiresIn) }
-		data-expired={ p.Words.Of(translations.SignInCodeExpired) }
+		data-expires-in={ p.Words.Of(wordkey.SignInCodeExpiresIn) }
+		data-expired={ p.Words.Of(wordkey.SignInCodeExpired) }
 	></p>
 }

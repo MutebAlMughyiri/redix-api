@@ -21,7 +21,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -76,7 +76,7 @@ func (shown itemReportShown) recordQuery() string {
 func (shown itemReportShown) side() reportSide {
 	switch {
 	case shown.report.BuiltIn == structure.Sales:
-		return reportSide{name: shown.report.BuiltIn.Name(), word: translations.SummarySalesAndProfit}
+		return reportSide{name: shown.report.BuiltIn.Name(), word: wordkey.SummarySalesAndProfit}
 	case shown.report.Side == structure.Revenue:
 		return revenueSide
 	case shown.report.Side == structure.PartnersEquity:
@@ -176,9 +176,9 @@ func (s site) itemReportTab(r *http.Request, p shell.Page) (templ.Component, err
 func contractLine(p shell.Page, table reports.TableReport) string {
 	remaining := ""
 	if !table.HasNoValue {
-		remaining = shell.Labelled(p.Words.Of(translations.ReportsRemaining), shell.Money(table.Remaining))
+		remaining = shell.Labelled(p.Words.Of(wordkey.ReportsRemaining), shell.Money(table.Remaining))
 	}
-	return shell.PartsLine(shell.Labelled(p.Words.Of(translations.ReportsContractValue), valueOf(p, table)), shell.Labelled(p.Words.Of(translations.ReportsPaid), shell.Money(table.Paid)), remaining)
+	return shell.PartsLine(shell.Labelled(p.Words.Of(wordkey.ReportsContractValue), valueOf(p, table)), shell.Labelled(p.Words.Of(wordkey.ReportsPaid), shell.Money(table.Paid)), remaining)
 }
 
 // valueOf is a contract's value, or that it is open; nothing for a table that is no contract's.
@@ -187,7 +187,7 @@ func valueOf(p shell.Page, table reports.TableReport) string {
 	case table.Kind != structure.ContractTable:
 		return ""
 	case table.HasNoValue:
-		return p.Words.Of(translations.ReportsValueNotSet)
+		return p.Words.Of(wordkey.ReportsValueNotSet)
 	}
 	return statement.Money(table.Value)
 }

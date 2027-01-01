@@ -6,22 +6,22 @@ package settings
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 // myEmailForm is My email's first step in the details panel, as the app's dialog asks it: the new email, Send code; why it could not be sent.
 templ myEmailForm(p shell.Page, typed, refusal string) {
-	@shell.PanelHead(p, "myEmail", p.Words.Of(translations.SettingsMyEmail))
+	@shell.PanelHead(p, "myEmail", p.Words.Of(wordkey.SettingsMyEmail))
 	<form id="myEmail.form" class="details-form" hx-post="/my-email" hx-target="[id='web.details']">
 		<div class="field">
-			<label id="myEmail.email.label" for="myEmail.email">{ p.Words.Of(translations.UsersEmail) }</label>
+			<label id="myEmail.email.label" for="myEmail.email">{ p.Words.Of(wordkey.UsersEmail) }</label>
 			<input id="myEmail.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ typed } autofocus/>
 		</div>
 		@shell.RefusalLine(p, "myEmail.refusal", refusal)
 		<span id="myEmail.formActions" class="details-actions">
-			<button id="myEmail.send" class="primary small" type="submit">{ p.Words.Of(translations.AuthSendCode) }</button>
+			<button id="myEmail.send" class="primary small" type="submit">{ p.Words.Of(wordkey.AuthSendCode) }</button>
 		</span>
 	</form>
 }
@@ -29,18 +29,18 @@ templ myEmailForm(p shell.Page, typed, refusal string) {
 // myEmailCodeForm is My email's second step, as the app's dialog asks it: the code sent to the email, the minutes it may still be typed, counted
 // down, and Save, gray once they are out (redix-api findings row 508); why it could not be kept.
 templ myEmailCodeForm(p shell.Page, email string) {
-	@shell.PanelHead(p, "myEmail", p.Words.Of(translations.SettingsMyEmail))
+	@shell.PanelHead(p, "myEmail", p.Words.Of(wordkey.SettingsMyEmail))
 	<form id="myEmail.codeForm" class="details-form" hx-post="/my-email/confirm" hx-target="[id='web.details']" hx-on::load={ templ.JSUnsafeFuncCall(shell.CountCodeDown) }>
-		<p id="myEmail.sentTo" class="hint">{ p.Words.Of(translations.SettingsEmailConfirm, email) }</p>
+		<p id="myEmail.sentTo" class="hint">{ p.Words.Of(wordkey.SettingsEmailConfirm, email) }</p>
 		@shell.CodeTimer(p, "myEmail.codeTimer")
 		<input id="myEmail.sentEmail" type="hidden" name="email" value={ email }/>
 		<div class="field">
-			<label id="myEmail.code.label" for="myEmail.code">{ p.Words.Of(translations.AuthCode) }</label>
+			<label id="myEmail.code.label" for="myEmail.code">{ p.Words.Of(wordkey.AuthCode) }</label>
 			<input id="myEmail.code" name="code" inputmode="numeric" autocomplete="one-time-code" required { shell.CodeField()... } autofocus/>
 		</div>
 		@shell.FormMessage(p, "myEmail.refusal", "")
 		<span id="myEmail.codeActions" class="details-actions">
-			<button id="myEmail.save" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+			<button id="myEmail.save" class="primary small" type="submit">{ p.Words.Of(wordkey.UsersSave) }</button>
 		</span>
 	</form>
 }
@@ -48,19 +48,19 @@ templ myEmailCodeForm(p shell.Page, email string) {
 // myDetailsForm is My name and mobile in the details panel, as the app's dialog asks them (redix-api #190 R2, D12): the name, the person's email
 // standing for one left empty, and the mobile, which signs in once kept; why they could not be kept.
 templ myDetailsForm(p shell.Page, name, mobile, refusal string) {
-	@shell.PanelHead(p, "myDetails", p.Words.Of(translations.SettingsMyDetails))
+	@shell.PanelHead(p, "myDetails", p.Words.Of(wordkey.SettingsMyDetails))
 	<form id="myDetails.form" class="details-form" hx-post="/my-details" hx-target="[id='web.details']">
 		<div class="field">
-			<label id="myDetails.name.label" for="myDetails.name">{ p.Words.Of(translations.UsersName) }</label>
+			<label id="myDetails.name.label" for="myDetails.name">{ p.Words.Of(wordkey.UsersName) }</label>
 			<input id="myDetails.name" name="name" autocomplete="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ name } autofocus/>
 		</div>
 		<div class="field">
-			<label id="myDetails.mobile.label" for="myDetails.mobile">{ p.Words.Of(translations.UsersMobile) }</label>
+			<label id="myDetails.mobile.label" for="myDetails.mobile">{ p.Words.Of(wordkey.UsersMobile) }</label>
 			<input id="myDetails.mobile" name="mobile" type="tel" autocomplete="tel" { shell.MobileField()... } value={ mobile }/>
 		</div>
 		@shell.RefusalLine(p, "myDetails.refusal", refusal)
 		<span id="myDetails.formActions" class="details-actions">
-			<button id="myDetails.save" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+			<button id="myDetails.save" class="primary small" type="submit">{ p.Words.Of(wordkey.UsersSave) }</button>
 		</span>
 	</form>
 }

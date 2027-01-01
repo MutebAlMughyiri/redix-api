@@ -10,7 +10,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -19,19 +19,19 @@ import (
 // email, role name and mobile, and how many permissions they hold here.
 templ usersList(p shell.Page, shown usersShown) {
 	<div class="view-head">
-		<h2 id="users.title">{ p.Words.Of(translations.UsersTitle) }</h2>
+		<h2 id="users.title">{ p.Words.Of(wordkey.UsersTitle) }</h2>
 		<span id="users.actions" class="head-actions">
 			@shell.SearchToggle(p, "users.searchToggle", "/tab/users")
-			<button id="users.new" class="primary small" type="button" { shell.Gray(p.Lacking(access.AddUsers))... } hx-get="/tab/newUser" hx-target="[id='web.content']">{ p.Words.Of(translations.UsersNew) }</button>
+			<button id="users.new" class="primary small" type="button" { shell.Gray(p.Lacking(access.AddUsers))... } hx-get="/tab/newUser" hx-target="[id='web.content']">{ p.Words.Of(wordkey.UsersNew) }</button>
 		</span>
 	</div>
 	if p.Searching {
 		<form id="users.filters" class="filters" hx-get="/tab/users" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			@shell.SearchField(p, "users", translations.UsersTitle, shown.text)
+			@shell.SearchField(p, "users", wordkey.UsersTitle, shown.text)
 		</form>
 	}
 	if len(shown.shown()) == 0 {
-		<p id="users.empty" class="empty">{ p.Words.Of(translations.UsersNoMatch) }</p>
+		<p id="users.empty" class="empty">{ p.Words.Of(wordkey.UsersNoMatch) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="users.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
@@ -48,7 +48,7 @@ templ usersList(p shell.Page, shown usersShown) {
 							<td id={ "users.person." + person.ID.String() }>
 								<span id={ "users.name." + person.ID.String() }>{ person.DisplayName }</span>
 								if heldHere(person).IsInactive {
-									<span id={ "users.status." + person.ID.String() } class="chip">{ p.Words.Of(translations.UsersDisabled) }</span>
+									<span id={ "users.status." + person.ID.String() } class="chip">{ p.Words.Of(wordkey.UsersDisabled) }</span>
 								}
 								<small id={ "users.details." + person.ID.String() } class="hint">{ shell.PartsLine(shell.EmailBeside(person.DisplayName, person.Email), heldHere(person).RoleName, person.Mobile) }</small>
 								<small id={ "users.permissionsLine." + person.ID.String() } class="hint">{ permissionCount(p, person) }</small>
@@ -67,33 +67,33 @@ templ usersList(p shell.Page, shown usersShown) {
 // permission (redix-api #208 R1); a finished project's users stay manageable, as the app's routes keep them.
 templ userPanel(p shell.Page, person users.View, said shell.Said) {
 	@shell.PanelHead(p, "user", person.DisplayName) {
-		<button id="users.edit" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.EditUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersEdit) }</button>
-		<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.Words.Of(translations.PermissionsTitle) }</button>
+		<button id="users.edit" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.EditUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.UsersEdit) }</button>
+		<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.Words.Of(wordkey.PermissionsTitle) }</button>
 		if heldHere(person).IsInactive {
-			<button id="users.enable" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.DisableUsers))... } hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersEnable) }</button>
+			<button id="users.enable" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.DisableUsers))... } hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.UsersEnable) }</button>
 		} else {
-			<button id="users.disable" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.DisableUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersDisable) }</button>
+			<button id="users.disable" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.DisableUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.UsersDisable) }</button>
 		}
 	}
 	<dl class="facts">
 		if heldHere(person).RoleName != "" {
-			<dt id="user.roleName.label">{ p.Words.Of(translations.UsersRoleName) }</dt>
+			<dt id="user.roleName.label">{ p.Words.Of(wordkey.UsersRoleName) }</dt>
 			<dd id="user.roleName">{ heldHere(person).RoleName }</dd>
 		}
 		if person.Mobile != "" {
-			<dt id="user.mobile.label">{ p.Words.Of(translations.UsersMobile) }</dt>
+			<dt id="user.mobile.label">{ p.Words.Of(wordkey.UsersMobile) }</dt>
 			<dd id="user.mobile"><bdi>{ person.Mobile }</bdi></dd>
 		}
-		<dt id="user.email.label">{ p.Words.Of(translations.UsersEmail) }</dt>
+		<dt id="user.email.label">{ p.Words.Of(wordkey.UsersEmail) }</dt>
 		<dd id="user.email">{ person.Email }</dd>
 	</dl>
 	<p id="user.permissionsLine" class="hint details-foot">{ permissionCount(p, person) }</p>
 	@shell.PanelSaid(p, "user", said)
 	if said.Asking == "disable" && !heldHere(person).IsInactive && p.May(access.DisableUsers) {
 		<div id="user.ask" class="details-say ask">
-			<span id="user.askQuestion">{ p.Words.Of(translations.UsersDisableQuestion) + " " + p.Words.Of(translations.UsersDisableExplain) }</span>
-			<button id="user.disableConfirm" class="primary small danger" type="button" hx-post={ "/user/" + person.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersDisable) }</button>
-			<button id="user.disableCancel" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+			<span id="user.askQuestion">{ p.Words.Of(wordkey.UsersDisableQuestion) + " " + p.Words.Of(wordkey.UsersDisableExplain) }</span>
+			<button id="user.disableConfirm" class="primary small danger" type="button" hx-post={ "/user/" + person.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.UsersDisable) }</button>
+			<button id="user.disableCancel" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(wordkey.CommonCancel) }</button>
 		</div>
 	}
 }
@@ -101,22 +101,22 @@ templ userPanel(p shell.Page, person users.View, said shell.Said) {
 // userForm is Edit in the details panel, as the app's dialog asks it: the name, mobile and email every project of theirs shares, and the role
 // name they have here, which EditUsers renames (the owner, 31 Dec 2026, redix-api #230); and why it could not be kept.
 templ userForm(p shell.Page, person users.View, typed userTyped, refusal string) {
-	@shell.PanelHead(p, "user", p.Words.Of(translations.UsersEdit))
+	@shell.PanelHead(p, "user", p.Words.Of(wordkey.UsersEdit))
 	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
 		<div class="field">
-			<label id="users.editName.label" for="users.editName">{ p.Words.Of(translations.UsersName) }</label>
+			<label id="users.editName.label" for="users.editName">{ p.Words.Of(wordkey.UsersName) }</label>
 			<input id="users.editName" name="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ typed.name } autofocus/>
 		</div>
 		<div class="field">
-			<label id="users.editMobile.label" for="users.editMobile">{ p.Words.Of(translations.UsersMobile) }</label>
+			<label id="users.editMobile.label" for="users.editMobile">{ p.Words.Of(wordkey.UsersMobile) }</label>
 			<input id="users.editMobile" name="mobile" type="tel" { shell.MobileField()... } value={ typed.mobile }/>
 		</div>
 		<div class="field">
-			<label id="users.editEmail.label" for="users.editEmail">{ p.Words.Of(translations.UsersEmail) }</label>
+			<label id="users.editEmail.label" for="users.editEmail">{ p.Words.Of(wordkey.UsersEmail) }</label>
 			<input id="users.editEmail" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ typed.email }/>
 		</div>
 		<div class="field">
-			<label id="users.editRoleName.label" for="users.editRoleName">{ p.Words.Of(translations.UsersRoleName) }</label>
+			<label id="users.editRoleName.label" for="users.editRoleName">{ p.Words.Of(wordkey.UsersRoleName) }</label>
 			<input
 				id="users.editRoleName"
 				name="roleName"
@@ -126,7 +126,7 @@ templ userForm(p shell.Page, person users.View, typed userTyped, refusal string)
 		</div>
 		@shell.RefusalLine(p, "user.refusal", refusal)
 		<span id="user.formActions" class="details-actions">
-			<button id="user.save" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+			<button id="user.save" class="primary small" type="submit">{ p.Words.Of(wordkey.UsersSave) }</button>
 		</span>
 	</form>
 }
@@ -136,30 +136,30 @@ templ userForm(p shell.Page, person users.View, typed userTyped, refusal string)
 // be kept stands at its top.
 templ newUserPage(p shell.Page, shown newUserShown) {
 	<div class="view-head">
-		<h2 id="newUser.title">{ p.Words.Of(translations.UsersNew) }</h2>
+		<h2 id="newUser.title">{ p.Words.Of(wordkey.UsersNew) }</h2>
 	</div>
 	<form id="newUser.form" class="entry-form" hx-post="/users/new" hx-target="[id='web.content']">
 		@shell.RefusalLine(p, "newUser.message", shown.refusal)
 		<div class="field">
-			<label id="newUser.email.label" for="newUser.email">{ p.Words.Of(translations.UsersEmail) }</label>
+			<label id="newUser.email.label" for="newUser.email">{ p.Words.Of(wordkey.UsersEmail) }</label>
 			<input id="newUser.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ shown.typed.Email } autofocus/>
 		</div>
 		<div class="field">
-			<label id="newUser.name.label" for="newUser.name">{ p.Words.Of(translations.UsersName) }</label>
+			<label id="newUser.name.label" for="newUser.name">{ p.Words.Of(wordkey.UsersName) }</label>
 			<input id="newUser.name" name="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ shown.typed.DisplayName }/>
-			<small id="newUser.name.hint" class="hint">{ p.Words.Of(translations.UsersNameHint) }</small>
+			<small id="newUser.name.hint" class="hint">{ p.Words.Of(wordkey.UsersNameHint) }</small>
 		</div>
 		<div class="field">
-			<label id="newUser.roleName.label" for="newUser.roleName">{ p.Words.Of(translations.UsersRoleName) }</label>
+			<label id="newUser.roleName.label" for="newUser.roleName">{ p.Words.Of(wordkey.UsersRoleName) }</label>
 			<input id="newUser.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.typed.RoleName } { shell.Gray(p.Lacking(access.NameRoles))... }/>
 		</div>
 		<div class="field">
-			<label id="newUser.mobile.label" for="newUser.mobile">{ p.Words.Of(translations.UsersMobile) }</label>
+			<label id="newUser.mobile.label" for="newUser.mobile">{ p.Words.Of(wordkey.UsersMobile) }</label>
 			<input id="newUser.mobile" name="mobile" type="tel" { shell.MobileField()... } value={ shown.typed.Mobile }/>
 		</div>
 		@holdingTicks(p, "newUser", shown)
 		<span id="newUser.actions" class="details-actions">
-			<button id="newUser.submit" class="primary small" type="submit">{ p.Words.Of(translations.UsersAdd) }</button>
+			<button id="newUser.submit" class="primary small" type="submit">{ p.Words.Of(wordkey.UsersAdd) }</button>
 		</span>
 	</form>
 }
@@ -168,11 +168,11 @@ templ newUserPage(p shell.Page, shown newUserShown) {
 // permissions, «يرى المشروع» always, and the tables, every one seen to start; their ids under prefix.
 templ holdingTicks(p shell.Page, prefix string, shown newUserShown) {
 	<fieldset id={ prefix + ".permissions" } class="permission-ticks">
-		<legend id={ prefix + ".permissionsHeading" } class="section-title">{ p.Words.Of(translations.PermissionsTitle) }</legend>
+		<legend id={ prefix + ".permissionsHeading" } class="section-title">{ p.Words.Of(wordkey.PermissionsTitle) }</legend>
 		@permissionTickList(p, prefix, shell.PermissionTicks, shown.holds, p.HoldingTick)
 	</fieldset>
 	<div id={ prefix + ".tables" } hx-on:change={ templ.JSUnsafeFuncCall(shell.TickGroups) }>
-		@tableTicks(p, p.Words.Of(translations.UsersTables), p.Words.Of(translations.UsersTablesHint), shown.tables, shown.sees, p.HoldingTableTick)
+		@tableTicks(p, p.Words.Of(wordkey.UsersTables), p.Words.Of(wordkey.UsersTablesHint), shown.tables, shown.sees, p.HoldingTableTick)
 	</div>
 }
 
@@ -249,19 +249,19 @@ templ itemTicks(p shell.Page, line entries.OfferedLine, sees func(uuid.UUID) boo
 // in the project, Read project taken from them, leaves the page with its title only, as the app's screen empties.
 templ userPermissionsPage(p shell.Page, shown userPermissionsShown) {
 	<div class="view-head">
-		<h2 id="userPermissions.title">{ p.Words.Of(translations.PermissionsTitle) }</h2>
+		<h2 id="userPermissions.title">{ p.Words.Of(wordkey.PermissionsTitle) }</h2>
 	</div>
 	if shown.found {
 		<div id="userPermissions.page" class="entry-form">
 			<div id="userPermissions.person">
 				<h3 id="userPermissions.name" class="section-title">{ shown.person.DisplayName }</h3>
-				<p id="userPermissions.hint" class="hint">{ p.Words.Of(translations.PermissionsHint) }</p>
+				<p id="userPermissions.hint" class="hint">{ p.Words.Of(wordkey.PermissionsHint) }</p>
 				@shell.RefusalLine(p, "userPermissions.message", shown.refusal)
 			</div>
 			<fieldset id="userPermissions.permissions" class="permission-ticks">
 				@permissionTickList(p, "userPermissions", shell.PermissionTicks, shown.holds, shown.tick)
 			</fieldset>
-			@tableTicks(p, p.Words.Of(translations.UsersTables), shown.tablesHint(p), shown.tables, shown.sees, shown.tickTables)
+			@tableTicks(p, p.Words.Of(wordkey.UsersTables), shown.tablesHint(p), shown.tables, shown.sees, shown.tickTables)
 		</div>
 	}
 }

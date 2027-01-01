@@ -10,7 +10,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // Where Google sends the person back: the web's own page, and the API's, for the app (redix-api #188 D7). Each is one of the Google client's
@@ -43,7 +43,7 @@ func (s Site) googleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if back.Email == "" {
-		p.content = signInForm(p, translations.SignInGoogleFailed, "")
+		p.content = signInForm(p, wordkey.SignInGoogleFailed, "")
 		Draw(w, r, http.StatusOK, Document(p))
 		return
 	}
@@ -53,7 +53,7 @@ func (s Site) googleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.keep(w, opened)
-	Draw(w, r, http.StatusOK, googleBack(p, translations.SignInGoogleReturn, "/"))
+	Draw(w, r, http.StatusOK, googleBack(p, wordkey.SignInGoogleReturn, "/"))
 }
 
 // GoogleForTheApp is the app's two steps in the phone's browser, on the API's own address, which every instance has (redix-api #188 D1, D9):
@@ -101,12 +101,12 @@ func (s Site) appGoogleCallback(w http.ResponseWriter, r *http.Request) {
 func (s Site) handOff(r *http.Request, back auth.Returned) (string, string, error) {
 	app := back.Carried.Get("app")
 	if !appScheme.MatchString(app) {
-		return translations.SignInGoogleFailed, "", nil
+		return wordkey.SignInGoogleFailed, "", nil
 	}
 	link := app + ":/google-signed-in"
 	if back.Email == "" {
-		return translations.SignInGoogleFailed, link, nil
+		return wordkey.SignInGoogleFailed, link, nil
 	}
 	code, err := s.Sessions.HandOff(r.Context(), back.Email, back.Carried.Get("challenge"))
-	return translations.SignInGoogleReturn, link + "?" + url.Values{"code": {code}}.Encode(), err
+	return wordkey.SignInGoogleReturn, link + "?" + url.Values{"code": {code}}.Encode(), err
 }

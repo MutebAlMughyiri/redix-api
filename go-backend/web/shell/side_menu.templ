@@ -6,15 +6,15 @@ package shell
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // side is the side menu, like a project explorer, folded by a keyboard character or Alt+1 (#161 R7); the project's name is the top bar's, not
 // shown twice (the owner, 24 Nov 2026).
 templ side(p Page) {
-	<aside id="web.sideMenu" class="side" aria-label={ p.Words.Of(translations.WebSideMenu) }>
+	<aside id="web.sideMenu" class="side" aria-label={ p.Words.Of(wordkey.WebSideMenu) }>
 		<div class="side-head">
-			<label id="web.fold" class="fold" for="web.view.sideMenu" data-tip={ p.shortcut(translations.WebCollapse, "Alt+1") }>{ p.foldArrow() }</label>
+			<label id="web.fold" class="fold" for="web.view.sideMenu" data-tip={ p.shortcut(wordkey.WebCollapse, "Alt+1") }>{ p.foldArrow() }</label>
 		</div>
 		@tree(p)
 	</aside>
@@ -27,7 +27,7 @@ templ tree(p Page) {
 		@treeItems(p, dailyMenu)
 		<li id="web.tree.more">
 			<details id="web.more" class="more" open?={ p.foldedOpen() }>
-				<summary id="web.more.toggle" aria-label={ p.Words.Of(translations.HistoryMore) }><span id="web.more.arrow" class="arrow" aria-hidden="true">{ Arrow }</span></summary>
+				<summary id="web.more.toggle" aria-label={ p.Words.Of(wordkey.HistoryMore) }><span id="web.more.arrow" class="arrow" aria-hidden="true">{ Arrow }</span></summary>
 				<ul id="web.moreItems" class="tree">
 					@treeItems(p, foldedMenu)
 				</ul>

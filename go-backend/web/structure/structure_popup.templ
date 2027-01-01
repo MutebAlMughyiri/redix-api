@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
@@ -24,7 +24,7 @@ templ itemDeletion(p shell.Page, item structure.ItemView, answer shell.Said) {
 // categoryForm is New main category or a category's Rename in the popup, as the app's dialog asks it: the name and, for a new one, its side, which
 // never changes (D19); why it could not be kept.
 templ categoryForm(p shell.Page, category structure.LineView, answer shell.Said) {
-	@shell.Popup(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, translations.CategoriesNew, translations.CategoriesRename)) {
+	@shell.Popup(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, wordkey.CategoriesNew, wordkey.CategoriesRename)) {
 		<form
 			id="category.form"
 			class="details-form"
@@ -35,14 +35,14 @@ templ categoryForm(p shell.Page, category structure.LineView, answer shell.Said)
 			}
 			hx-target={ shell.PopupTarget }
 		>
-			@shell.NameField("category", p.Words.Of(translations.CategoriesCategoryName), category.Name)
+			@shell.NameField("category", p.Words.Of(wordkey.CategoriesCategoryName), category.Name)
 			if category.ID == uuid.Nil {
 				<fieldset id="categories.categorySide" class="type-choice">
 					@sideOptions(p, "categories.categorySide", category.Side, templ.Attributes{})
 				</fieldset>
 			}
 			@shell.SaidRefused(p, "category.form", answer)
-			@shell.PopupActions(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, translations.CategoriesNew, translations.CategoriesSave))
+			@shell.PopupActions(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, wordkey.CategoriesNew, wordkey.CategoriesSave))
 		</form>
 	}
 }
@@ -50,7 +50,7 @@ templ categoryForm(p shell.Page, category structure.LineView, answer shell.Said)
 // sideOptions is the choice of a side, expenses or revenue, the two the owner's own are on (redix-api #226 D0); follows is what else changes once
 // another is chosen.
 templ sideOptions(p shell.Page, id string, chosen structure.Side, follows templ.Attributes) {
-	<p id={ id + ".heading" } class="section-title">{ p.Words.Of(translations.CategoriesSide) }</p>
+	<p id={ id + ".heading" } class="section-title">{ p.Words.Of(wordkey.CategoriesSide) }</p>
 	for _, side := range structure.OwnSides {
 		<label id={ id + "." + side.Name() } class="tick">
 			<input id={ id + "." + side.Name() + ".input" } type="radio" name="side" value={ side.Name() } checked?={ side == chosen } { follows... }/>
@@ -75,7 +75,7 @@ templ itemForm(p shell.Page, shown structureShown, category structure.LineView, 
 			hx-target={ shell.PopupTarget }
 		>
 			if itemAskings[asking].name {
-				@shell.NameField("item", p.Words.Of(translations.CategoriesItemName), item.Name)
+				@shell.NameField("item", p.Words.Of(wordkey.CategoriesItemName), item.Name)
 			}
 			if itemAskings[asking].side {
 				<fieldset id="categories.itemSide" class="type-choice">
@@ -88,9 +88,9 @@ templ itemForm(p shell.Page, shown structureShown, category structure.LineView, 
 			}
 			if itemAskings[asking].category {
 				<div class="field">
-					<label id="categories.itemCategory.label" for="categories.itemCategory">{ p.Words.Of(translations.CategoriesMainCategory) }</label>
+					<label id="categories.itemCategory.label" for="categories.itemCategory">{ p.Words.Of(wordkey.CategoriesMainCategory) }</label>
 					<select id="categories.itemCategory" name="category">
-						<option id="categories.itemCategoryOption.none" value="">{ p.Words.Of(translations.CategoriesStandsAlone) }</option>
+						<option id="categories.itemCategoryOption.none" value="">{ p.Words.Of(wordkey.CategoriesStandsAlone) }</option>
 						for _, one := range shown.categoriesFor(item.Side) {
 							<option id={ "categories.itemCategoryOption." + one.ID.String() } value={ one.ID.String() } selected?={ one.ID == category.ID }>{ one.Name }</option>
 						}

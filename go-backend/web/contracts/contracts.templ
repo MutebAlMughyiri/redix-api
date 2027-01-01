@@ -12,7 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
@@ -21,7 +21,7 @@ import (
 // the filters, each with its count, and a search; then each contract - its contractor and item, value, paid, remaining and where it stands.
 templ contractsList(p shell.Page, shown contractsShown) {
 	<div class="view-head">
-		<h2 id="contracts.title">{ p.Words.Of(translations.ContractsTitle) }</h2>
+		<h2 id="contracts.title">{ p.Words.Of(wordkey.ContractsTitle) }</h2>
 		<span id="contracts.actions" class="head-actions">
 			@shell.SearchToggle(p, "contracts.searchToggle", "/tab/contracts")
 			<button
@@ -31,25 +31,25 @@ templ contractsList(p shell.Page, shown contractsShown) {
 				{ shell.Gray(p.Refusal(access.AddContracts))... }
 				hx-get="/details/contract/new"
 				hx-target="[id='web.details']"
-			>{ p.Words.Of(translations.ContractsNew) }</button>
+			>{ p.Words.Of(wordkey.ContractsNew) }</button>
 		</span>
 	</div>
 	if p.Searching {
 		@contractFilters(p, shown)
 	}
 	if len(shown.page) == 0 {
-		<p id="contracts.empty" class="empty">{ p.Words.Of(translations.ContractsEmpty) }</p>
+		<p id="contracts.empty" class="empty">{ p.Words.Of(wordkey.ContractsEmpty) }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="contracts.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
 				<thead>
 					<tr>
-						<th id="contracts.head.name">{ p.Words.Of(translations.TablesName) }</th>
-						<th id="contracts.head.item">{ p.Words.Of(translations.ContractsItem) }</th>
-						<th id="contracts.head.value" class="amount">{ p.Words.Of(translations.ContractsValue) }</th>
-						<th id="contracts.head.paid" class="amount">{ p.Words.Of(translations.ContractsPaid) }</th>
-						<th id="contracts.head.remaining" class="amount">{ p.Words.Of(translations.ContractsRemaining) }</th>
-						<th id="contracts.head.standing">{ p.Words.Of(translations.EntriesStatus) }</th>
+						<th id="contracts.head.name">{ p.Words.Of(wordkey.TablesName) }</th>
+						<th id="contracts.head.item">{ p.Words.Of(wordkey.ContractsItem) }</th>
+						<th id="contracts.head.value" class="amount">{ p.Words.Of(wordkey.ContractsValue) }</th>
+						<th id="contracts.head.paid" class="amount">{ p.Words.Of(wordkey.ContractsPaid) }</th>
+						<th id="contracts.head.remaining" class="amount">{ p.Words.Of(wordkey.ContractsRemaining) }</th>
+						<th id="contracts.head.standing">{ p.Words.Of(wordkey.EntriesStatus) }</th>
 					</tr>
 				</thead>
 				<tbody id="contracts.rows">
@@ -70,7 +70,7 @@ templ contractFilters(p shell.Page, shown contractsShown) {
 		hx-target="[id='web.content']"
 		hx-trigger={ shell.FiltersTrigger }
 	>
-		@shell.SearchField(p, "contracts", translations.ContractsTitle, shown.text)
+		@shell.SearchField(p, "contracts", wordkey.ContractsTitle, shown.text)
 		@shell.FilterPanel(p, "contracts.filter", shell.Active(shown.stateFilter(p).On(p))) {
 			@shell.FilterGroup(p, shown.stateFilter(p))
 		}
@@ -103,11 +103,11 @@ templ contractRows(p shell.Page, rows []contracts.View) {
 // them, and its report and files, each gray with its reason without its own permission (redix-api #208 R1).
 templ contractPanel(p shell.Page, contract contracts.View, refusal string) {
 	@shell.PanelHead(p, "contract", contract.Name) {
-		<button id="contracts.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditContracts))... } hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(translations.ContractsEdit) }</button>
+		<button id="contracts.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditContracts))... } hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.ContractsEdit) }</button>
 		if contract.IsActive {
-			<button id="contracts.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.ContractsDisable) }</button>
+			<button id="contracts.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.ContractsDisable) }</button>
 		} else {
-			<button id="contracts.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(translations.ContractsEnable) }</button>
+			<button id="contracts.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(wordkey.ContractsEnable) }</button>
 		}
 		<button
 			id="contract.report"
@@ -116,28 +116,28 @@ templ contractPanel(p shell.Page, contract contracts.View, refusal string) {
 			{ shell.Gray(p.Lacking(access.SeeContractReports))... }
 			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
 			hx-target="[id='web.content']"
-		>{ p.Words.Of(translations.ReportsTitle) }</button>
+		>{ p.Words.Of(wordkey.ReportsTitle) }</button>
 		@reports.Files(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.Lacking(access.SeeContractReports))
 	}
 	<dl class="facts">
-		<dt id="contract.item.label">{ p.Words.Of(translations.ContractsItem) }</dt>
+		<dt id="contract.item.label">{ p.Words.Of(wordkey.ContractsItem) }</dt>
 		<dd id="contract.item">{ contract.ItemName }</dd>
-		<dt id="contract.value.label">{ p.Words.Of(translations.ContractsValue) }</dt>
+		<dt id="contract.value.label">{ p.Words.Of(wordkey.ContractsValue) }</dt>
 		<dd id="contract.value" class="money">{ contractValue(p, contract) }</dd>
-		<dt id="contract.paid.label">{ p.Words.Of(translations.ContractsPaid) }</dt>
+		<dt id="contract.paid.label">{ p.Words.Of(wordkey.ContractsPaid) }</dt>
 		<dd id="contract.paid" class="money">{ shell.Money(contract.Paid) }</dd>
-		<dt id="contract.remaining.label">{ p.Words.Of(translations.ContractsRemaining) }</dt>
+		<dt id="contract.remaining.label">{ p.Words.Of(wordkey.ContractsRemaining) }</dt>
 		<dd id="contract.remaining" class={ "money", templ.KV("minus", contract.IsOverrun) }>{ shell.ContractRemaining(contract) }</dd>
 		if contractTerms(contract) != "" {
-			<dt id="contract.terms.label">{ p.Words.Of(translations.ContractsUnitPrice) }</dt>
+			<dt id="contract.terms.label">{ p.Words.Of(wordkey.ContractsUnitPrice) }</dt>
 			<dd id="contract.terms">{ contractTerms(contract) }</dd>
 		}
 		if contract.Notes != "" {
-			<dt id="contract.notes.label">{ p.Words.Of(translations.ContractsNotes) }</dt>
+			<dt id="contract.notes.label">{ p.Words.Of(wordkey.ContractsNotes) }</dt>
 			<dd id="contract.notes">{ contract.Notes }</dd>
 		}
 		if len(contract.Documents) > 0 {
-			<dt id="contract.documents.label">{ p.Words.Of(translations.ContractsDocuments) }</dt>
+			<dt id="contract.documents.label">{ p.Words.Of(wordkey.ContractsDocuments) }</dt>
 			for _, document := range contract.Documents {
 				<dd id={ "contract.document." + document.ID.String() + ".value" }>
 					@shell.KeptFile("contract.document."+document.ID.String(), p.AttachmentAddress(document.ID.String()), document.FileName, document.ContentType)
@@ -157,7 +157,7 @@ templ contractPanel(p shell.Page, contract contracts.View, refusal string) {
 // and why it could not be kept. On Edit, an empty item keeps the contract's own. Its table's columns are ticked in the table's popup on Items
 // (redix-api #196 R3).
 templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, items []structure.LineView, refusal string) {
-	@shell.PanelHead(p, "contract", shell.FormTitle(p, editing.ID == uuid.Nil, translations.ContractsNew, translations.ContractsEdit))
+	@shell.PanelHead(p, "contract", shell.FormTitle(p, editing.ID == uuid.Nil, wordkey.ContractsNew, wordkey.ContractsEdit))
 	<form
 		id="contract.form"
 		class="details-form"
@@ -170,11 +170,11 @@ templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, it
 		hx-target="[id='web.details']"
 	>
 		<div class="field">
-			<label id="contracts.tableName.label" for="contracts.tableName">{ p.Words.Of(translations.TablesName) }</label>
+			<label id="contracts.tableName.label" for="contracts.tableName">{ p.Words.Of(wordkey.TablesName) }</label>
 			<input id="contracts.tableName" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name }/>
 		</div>
 		<div class="field">
-			<label id="contracts.item.label" for="contracts.item">{ p.Words.Of(translations.ContractsItem) }</label>
+			<label id="contracts.item.label" for="contracts.item">{ p.Words.Of(wordkey.ContractsItem) }</label>
 			<select id="contracts.item" name="item">
 				<option id="contracts.item.option.none" value="">{ editing.ItemName }</option>
 				@shell.ItemOptions("contracts.item", items, typed.item)
@@ -182,7 +182,7 @@ templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, it
 		</div>
 		@contractAmounts(p, typed)
 		<div class="field">
-			<label id="contracts.notes.label" for="contracts.notes">{ p.Words.Of(translations.ContractsNotes) }</label>
+			<label id="contracts.notes.label" for="contracts.notes">{ p.Words.Of(wordkey.ContractsNotes) }</label>
 			<textarea id="contracts.notes" name="notes" rows="3" maxlength={ strconv.Itoa(contracts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
 		@contractDocuments(p, editing, typed)
@@ -190,9 +190,9 @@ templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, it
 		<span id="contract.formActions" class="details-actions">
 			<button id="contract.save" class="primary small" type="submit">
 				if editing.ID == uuid.Nil {
-					{ p.Words.Of(translations.ContractsNew) }
+					{ p.Words.Of(wordkey.ContractsNew) }
 				} else {
-					{ p.Words.Of(translations.ContractsSave) }
+					{ p.Words.Of(wordkey.ContractsSave) }
 				}
 			</button>
 		</span>
@@ -202,15 +202,15 @@ templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, it
 // contractAmounts is the contract's value, its unit price and its quantity, as typed.
 templ contractAmounts(p shell.Page, typed contractTyped) {
 	<div class="field">
-		<label id="contracts.value.label" for="contracts.value">{ p.Words.Of(translations.ContractsContractValue) }</label>
+		<label id="contracts.value.label" for="contracts.value">{ p.Words.Of(wordkey.ContractsContractValue) }</label>
 		<input id="contracts.value" name="value" { shell.MoneyField(false)... } value={ typed.value }/>
 	</div>
 	<div class="field">
-		<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.Words.Of(translations.ContractsUnitPrice) }</label>
+		<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.Words.Of(wordkey.ContractsUnitPrice) }</label>
 		<input id="contracts.unitPrice" name="unitPrice" { shell.MoneyField(false)... } value={ typed.unitPrice }/>
 	</div>
 	<div class="field">
-		<label id="contracts.quantity.label" for="contracts.quantity">{ p.Words.Of(translations.ContractsQuantity) }</label>
+		<label id="contracts.quantity.label" for="contracts.quantity">{ p.Words.Of(wordkey.ContractsQuantity) }</label>
 		<input id="contracts.quantity" name="quantity" { shell.MoneyField(false)... } value={ typed.quantity }/>
 	</div>
 }
@@ -219,7 +219,7 @@ templ contractAmounts(p shell.Page, typed contractTyped) {
 // attachContractDocuments.
 templ contractDocuments(p shell.Page, editing contracts.View, typed contractTyped) {
 	<div class="field">
-		<label id="contracts.documents.label" for="contracts.documents">{ p.Words.Of(translations.ContractsDocuments) }</label>
+		<label id="contracts.documents.label" for="contracts.documents">{ p.Words.Of(wordkey.ContractsDocuments) }</label>
 		for _, document := range editing.Documents {
 			@shell.KeptFile("contracts.document."+document.ID.String(), p.AttachmentAddress(document.ID.String()), document.FileName, document.ContentType)
 		}

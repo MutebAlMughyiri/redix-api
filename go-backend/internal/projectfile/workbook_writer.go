@@ -10,7 +10,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // How a workbook writes a date, the report's time, and a text Excel must keep as typed - a VAT number or a mobile with its leading zero (G3):
@@ -24,7 +24,7 @@ const (
 // yes is how a workbook writes on: «نعم», as a toggle that is on; off is empty.
 func (says arabic) yes(on bool) string {
 	if on {
-		return says[translations.ToggleOn]
+		return says[wordkey.ToggleOn]
 	}
 	return ""
 }

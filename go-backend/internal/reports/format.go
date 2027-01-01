@@ -5,7 +5,7 @@ package reports
 
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations/wordkey"
 )
 
 // Format is what a report's file is (UC-053, redix-api #171): a PDF, or a workbook Excel opens.
@@ -20,8 +20,8 @@ const (
 // formats is each format's part of a file's address, its name in an element's id, its word, its media type and its file name's extension: the
 // one place they are decided, for every report file either door hands (findings row 388).
 var formats = [...]struct{ path, name, word, contentType, extension string }{
-	PDF:      {"pdf", "pdf", translations.ReportsPdf, pdfType, ".pdf"},
-	Workbook: {"xlsx", "excel", translations.ReportsExcel, statement.WorkbookType, ".xlsx"},
+	PDF:      {"pdf", "pdf", wordkey.ReportsPdf, pdfType, ".pdf"},
+	Workbook: {"xlsx", "excel", wordkey.ReportsExcel, statement.WorkbookType, ".xlsx"},
 }
 
 // Formats are a report's files, in the app's order: its PDF, then its Excel.
