@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -45,20 +46,45 @@ func durationOf(get func(key, fallback string) string, key string, fallback time
 	return length, nil
 }
 
+// The keys of REDIX's page in each store, which the web's sign-in names (redix-api #162 D6) and the app's update screen opens (redix-app #139).
+const (
+	appStoreKey   = "Stores__AppStore"
+	googlePlayKey = "Stores__GooglePlay"
+	appGalleryKey = "Stores__AppGallery"
+)
+
 // linksOf reads the addresses the web's links open: REDIX's page in each store, "" for a store that does not list it (redix-api #162 R8, G6),
 // and the Grafana Shared settings › Monitoring opens (#151 D11). Anything but empty or an https:// address stops the server, naming its
 // variable, so no link opens a script.
 func linksOf(get func(key, fallback string) string) (Stores, string, error) {
-	stores := Stores{AppStore: get("Stores__AppStore", ""), GooglePlay: get("Stores__GooglePlay", ""), AppGallery: get("Stores__AppGallery", "")}
+	stores := Stores{AppStore: get(appStoreKey, ""), GooglePlay: get(googlePlayKey, ""), AppGallery: get(appGalleryKey, "")}
 	monitoring := get("Monitoring__Url", "https://localhost:3000")
 	for key, address := range map[string]string{
-		"Stores__AppStore": stores.AppStore, "Stores__GooglePlay": stores.GooglePlay, "Stores__AppGallery": stores.AppGallery, "Monitoring__Url": monitoring,
+		appStoreKey: stores.AppStore, googlePlayKey: stores.GooglePlay, appGalleryKey: stores.AppGallery, "Monitoring__Url": monitoring,
 	} {
 		if address != "" && !strings.HasPrefix(address, "https://") {
 			return Stores{}, "", fmt.Errorf("REDIX_%s: empty, or an https:// address: %q", key, address)
 		}
 	}
 	return stores, monitoring, nil
+}
+
+// UpdateLinked refuses settings, by key, that require an app build, appMinimumBuild above 0, while a store's link is empty, naming each empty
+// one: the update screen would send a phone from that store nowhere (the owner, 1 Jan 2027, redix-app #139 R4).
+func UpdateLinked(settings map[string]string) error {
+	if minimum, _ := strconv.Atoi(settings["appMinimumBuild"]); minimum <= 0 {
+		return nil
+	}
+	var empty []string
+	for _, key := range []string{appStoreKey, googlePlayKey, appGalleryKey} {
+		if settings[key] == "" {
+			empty = append(empty, "REDIX_"+key)
+		}
+	}
+	if len(empty) == 0 {
+		return nil
+	}
+	return fmt.Errorf("REDIX_appMinimumBuild: above 0 only once every store's link is set, and these are empty: %s", strings.Join(empty, ", "))
 }
 
 // loopbackAddressOf is where key's page listens, the profiler's or the metrics page's, read by get, "" while it is off: anything but empty or

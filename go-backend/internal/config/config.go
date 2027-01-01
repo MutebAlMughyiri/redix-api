@@ -14,12 +14,18 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/google/uuid"
 )
 
 // Stored is every setting the database keeps, by key, for the server to read as it starts (#186 R1).
 func Stored(ctx context.Context, database db.DB) (map[string]string, error) {
-	rows, err := database.Queries().Values(ctx)
+	return storedIn(ctx, database.Queries())
+}
+
+// storedIn is every setting q's database keeps, by key.
+func storedIn(ctx context.Context, q *store.Queries) (map[string]string, error) {
+	rows, err := q.Values(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +36,8 @@ func Stored(ctx context.Context, database db.DB) (map[string]string, error) {
 	return stored, nil
 }
 
-// Save keeps values, each by its key, together: a new setting hidden, a kept one public or hidden as it was (#186 R4, R6).
+// Save keeps values, each by its key, together: a new setting hidden, a kept one public or hidden as it was (#186 R4, R6); none of them when
+// the settings they leave require an app build while a store's link is empty (environment.UpdateLinked, redix-app #139 R4).
 func Save(ctx context.Context, database db.DB, values map[string]string) error {
 	return database.InTx(ctx, func(q *store.Queries) error {
 		for key, value := range values {
@@ -38,7 +45,11 @@ func Save(ctx context.Context, database db.DB, values map[string]string) error {
 				return err
 			}
 		}
-		return nil
+		stored, err := storedIn(ctx, q)
+		if err != nil {
+			return err
+		}
+		return environment.UpdateLinked(stored)
 	})
 }
 

@@ -2415,8 +2415,6 @@ const (
 	TransfersUnknownAccount = "transfers.unknownAccount"
 	// UpdateButton names the word update.button.
 	UpdateButton = "update.button"
-	// UpdateNoLink names the word update.noLink.
-	UpdateNoLink = "update.noLink"
 	// UpdateTitle names the word update.title.
 	UpdateTitle = "update.title"
 	// UpdateWhy names the word update.why.
