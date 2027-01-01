@@ -75,7 +75,7 @@ func heldAlready(c changes.Change, typed Request, existing store.Entry, refused 
 	if err != nil {
 		return nil, refused
 	}
-	edited, err := entryOf(c, typed, t, existing.ID)
+	edited, err := entryOf(c, projectFactsOf(c), typed, t, existing.ID)
 	if err != nil {
 		return nil, refused
 	}

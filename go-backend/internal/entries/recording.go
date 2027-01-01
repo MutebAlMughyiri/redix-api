@@ -40,7 +40,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	entry, err := entryOf(c, typed, t, existing.ID)
+	entry, err := entryOf(c, projectFactsOf(c), typed, t, existing.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -90,17 +90,20 @@ func Record(c changes.Change, typed Request, tellDeciders bool) (store.Entry, er
 	return recorder.Record(typed, tellDeciders)
 }
 
-// Recorder records entries in c's project into the tables offered when it was made, read once for every entry it records - a project file's
-// rows - rather than once each (findings row 348). The tables do not change while it records: a contract's money is read when an entry asks it.
+// Recorder records entries in c's project into the tables offered when it was made, and checks them against the project's facts, both read once
+// for every entry it records - a project file's rows - rather than once each (findings row 348, redix-api #240). Neither changes while it records:
+// a contract's money is read when an entry asks it.
 type Recorder struct {
 	c      changes.Change
 	tables []table
+	facts  projectFacts
 }
 
-// RecorderOf is a Recorder of c's change, the tables its actor is offered read now. The error is the database's.
+// RecorderOf is a Recorder of c's change, the tables its actor is offered read now, the project's facts when an entry first asks them. The error
+// is the database's.
 func RecorderOf(c changes.Change) (Recorder, error) {
 	tables, err := offered(c)
-	return Recorder{c: c, tables: tables}, err
+	return Recorder{c: c, tables: tables, facts: projectFactsOf(c)}, err
 }
 
 // Lines is the tables r read by their line and item, as Offered answers them.
@@ -112,7 +115,7 @@ func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) 
 	if err != nil {
 		return store.Entry{}, err
 	}
-	entry, err := entryOf(r.c, typed, t, uuid.Nil)
+	entry, err := entryOf(r.c, r.facts, typed, t, uuid.Nil)
 	if err != nil {
 		return store.Entry{}, err
 	}
@@ -147,9 +150,9 @@ func tableAmong(tables []table, typed Request) (table, error) {
 	return tables[at], nil
 }
 
-// entryOf is typed as an entry of t, refused as refusal says; editing is the entry it replaces, uuid.Nil for none.
-func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store.Entry, error) {
-	if err := refusal(c, typed, t, editing); err != nil {
+// entryOf is typed as an entry of t, refused as refusal says against the project's facts; editing is the entry it replaces, uuid.Nil for none.
+func entryOf(c changes.Change, facts projectFacts, typed Request, t table, editing uuid.UUID) (store.Entry, error) {
+	if err := refusal(c, facts, typed, t, editing); err != nil {
 		return store.Entry{}, err
 	}
 	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: typed.Counted(t.columns, paysOut(t.item)),

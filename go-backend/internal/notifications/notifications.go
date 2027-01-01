@@ -108,11 +108,15 @@ func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error
 	return nil
 }
 
+// MayTell says whether userID may be told of the change: nobody is told of their own act, the change's actor being told nothing of it (UC-036,
+// the owner, 28 Dec 2026).
+func MayTell(c changes.Change, userID uuid.UUID) bool { return userID != c.Actor }
+
 // told adds the notification Tell and TellOfEntry make, about the change's project at its moment: its id, uuid.Nil for none. Nobody is told of
-// their own act, the change's actor being told nothing of it, nor of a project they were removed from or are inactive in, but a kind told
-// outside a project (UC-007 R5, the owner, 28 Dec 2026), nor again of a kind told once until read.
+// what MayTell refuses, nor of a project they were removed from or are inactive in, but a kind told outside a project (UC-007 R5, the owner,
+// 28 Dec 2026), nor again of a kind told once until read.
 func told(c changes.Change, userID uuid.UUID, kind Kind) (uuid.UUID, error) {
-	if userID == c.Actor {
+	if !MayTell(c, userID) {
 		return uuid.Nil, nil
 	}
 	id := uuid.Must(uuid.NewV7())

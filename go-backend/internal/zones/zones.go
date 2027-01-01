@@ -91,15 +91,29 @@ func Today(name string, now time.Time) time.Time {
 // MayDate says whether date is a day projectID's money may be dated: from the project's first day to today in its time zone at now (BR-12,
 // redix-app #107), an entry's and a transfer's alike (redix-api #107 R3). The error is the database's.
 func MayDate(ctx context.Context, q *store.Queries, projectID uuid.UUID, date, now time.Time) (bool, error) {
+	days, err := DaysOf(ctx, q, projectID)
+	return err == nil && days.Hold(date, now), err
+}
+
+// Days are the days a project's money may be dated, as MayDate says, read once for the many entries of a project file (redix-api #240).
+type Days struct {
+	first time.Time
+	zone  string
+}
+
+// DaysOf is the days projectID's money may be dated: its first day and its time zone. The error is the database's.
+func DaysOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Days, error) {
 	project, err := q.ProjectWithID(ctx, projectID)
 	if err != nil {
-		return false, err
+		return Days{}, err
 	}
 	zone, err := Of(ctx, q, projectID)
-	if err != nil {
-		return false, err
-	}
-	return !date.Before(project.StartDate.Time) && !date.After(Today(zone, now)), nil
+	return Days{first: project.StartDate.Time, zone: zone}, err
+}
+
+// Hold says whether date is one of d at now: not before the project's first day, not after its today.
+func (d Days) Hold(date, now time.Time) bool {
+	return !date.Before(d.first) && !date.After(Today(d.zone, now))
 }
 
 // Of is the zone the project is in: the one its manager chose, Riyadh for one that chose none.

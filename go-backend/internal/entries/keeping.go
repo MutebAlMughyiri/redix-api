@@ -105,9 +105,13 @@ func sendOff(c changes.Change, entry store.Entry, tellDeciders bool) error {
 	return nil
 }
 
-// tell tells userID kind about entry, which tapping it opens; nobody is told of an entry whose table they do not see
-// (#106 R11).
+// tell tells userID kind about entry, which tapping it opens; nobody is told of their own act (notifications.MayTell), nor of an entry whose table
+// they do not see (#106 R11). The first is asked first, as it reads nothing: an import approves each of its entries in their author's name
+// (redix-api #240).
 func tell(c changes.Change, entry store.Entry, userID uuid.UUID, kind notifications.Kind) error {
+	if !notifications.MayTell(c, userID) {
+		return nil
+	}
 	hidden, err := c.Q.EntryHiddenFrom(c.Ctx, store.EntryHiddenFromParams{EntryID: entry.ID, UserID: userID, ProjectID: entry.ProjectID})
 	if err != nil || hidden {
 		return err
