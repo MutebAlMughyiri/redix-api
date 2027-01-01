@@ -38,10 +38,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 		}
 		for _, address := range []string{"/categories/offered?side=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
 			"/contracts", "/contracts/standing", "/payment-methods", "/payment-methods/offered"} {
-			answer, status := read(router, r, project+address)
-			if paged[address] {
-				answer, status = whole(router, r, project+address, caller.Paging.Most)
-			}
+			answer, status := listAt(router, r, project, address, caller.Paging.Most)
 			if status == http.StatusForbidden {
 				continue
 			}
